@@ -1,5 +1,5 @@
 # SPEC — HOUSEHOLD-PLAN-001: O Plano é da casa
-Version: 0.1 | Status: **Draft** (decisões do dono de 2026-11-28 já incluídas, §9) | Author: Paulo Neto
+Version: 0.2 | Status: **Draft** — todas as decisões do dono respondidas em 2026-11-28 (§9); aguarda aprovação para Ready | Author: Paulo Neto
 Depende de: INVENTORY-001 (estoque único), SIGNAL-002 (Ready), docs/12 (Círculos), docs/37 §15–§19 e §28
 
 > Regra 3: os edge cases estão aqui (§7) e não devem ser descobertos no código.
@@ -83,7 +83,7 @@ Exemplo do dono — usina solar básica:
 | Tipo | Exemplo | Como fica "feito" |
 |---|---|---|
 | **ITEM** — coisa física | lanterna, painel solar, pomada, tanque galvanizado | **Derivado do Estoque**: coberto quando a casa tem o item (§3.3). |
-| **AÇÃO** — algo a fazer | "Ativar o compartilhamento de localização da Paola", "Acompanhar a tempestade Cristobal" | Marcado à mão por qualquer morador. |
+| **AÇÃO** — algo a fazer | "Ativar o compartilhamento de localização da Paola", "Acompanhar a tempestade Cristobal" | Marcado à mão por qualquer morador. Conta na porcentagem do Plano; **não** é item do Estoque (D-P4). |
 
 **Conhecimento não é linha do Plano** (decisão do dono, D-P2). "Como construir uma usina solar" vive no EDU e na base offline. O que entra no Plano são os **materiais** que o conteúdo lista. Aprender não conta como item adquirido.
 
@@ -112,8 +112,9 @@ O Viewer vê o botão "Adotar" desabilitado, com a frase "Quem adota é o Admin 
 
 ### 3.5 A faixa do World
 
-- `checklistPct` = **ITENS cobertos ÷ ITENS adotados** do Plano da casa, sem `not_applicable` e sem AÇÕES. O mesmo número para todas as contas.
-- As AÇÕES abertas aparecem como contagem própria na folha ("2 ações pendentes"), não na porcentagem.
+- `checklistPct` = **(ITENS cobertos + AÇÕES feitas) ÷ (ITENS adotados + AÇÕES adotadas)** do Plano da casa, sem `not_applicable` e sem `proposed`. O mesmo número para todas as contas (D-P4).
+- AÇÃO entra **só na porcentagem**: marcar uma AÇÃO como feita **nunca** cria, altera ou apaga item no Estoque, e nunca mexe na autonomia.
+- A folha mostra as duas partes separadas, para ninguém confundir fazer com ter: "Itens: 7 de 10 · Ações: 1 de 2".
 - **Enquanto a casa não respondeu, a autonomia é `null`**, não 0. A faixa mostra "— · Medindo a casa…" em cor neutra. Se a casa não puder ser lida depois do carregamento, mostra "Autonomia não medida" (o caminho que `restingVerdict` já tem para `null`).
 - O fallback para o inventário da própria conta (`/api/inventory`) **sai** da faixa: ele produz um número da conta apresentado como número da casa.
 
@@ -181,7 +182,7 @@ Autenticado. Service role **só** depois de montar a casa por `getHousehold` (me
 ```json
 {
   "known": true,
-  "pct": 50,
+  "pct": 67,
   "items": [
     {
       "key": "lanterna",
@@ -194,7 +195,8 @@ Autenticado. Service role **só** depois de montar a casa por `getHousehold` (me
       "provenance": "PROTOCOL"
     }
   ],
-  "actionsOpen": 2,
+  "itemsDone": 7, "itemsTotal": 10,
+  "actionsDone": 1, "actionsTotal": 2,
   "proposals": 4,
   "myRole": "Admin"
 }
@@ -228,7 +230,7 @@ A rota mantém a forma da resposta (telas legadas) e passa a servir o Plano da c
 
 ### 4.6 Funções puras (com teste)
 
-- `housePlan(rowsPorConta, holdingsDaCasa, papeis, me)` → itens do Plano, `pct`, `actionsOpen`.
+- `housePlan(rowsPorConta, holdingsDaCasa, papeis, me)` → itens do Plano, `pct` (ITENS + AÇÕES), `itemsDone/itemsTotal`, `actionsDone/actionsTotal`.
 - `derivedStatus(requirement, coverage)` → `met` / `needed` (nunca mexe em `not_applicable` nem em `proposed`).
 - `canDo(role, action)` → a tabela do §3.4, uma cópia só.
 - `departureSnapshot(holdings, locations, departedId)` → os itens na Casa fora de mochilas pessoais.
@@ -269,8 +271,10 @@ A rota mantém a forma da resposta (telas legadas) e passa a servir o Plano da c
 | E4 | Paola registra um painel solar no Estoque | Permitido; o ITEM fica coberto para a casa. |
 | E5 | A casa tem 2 de 3 lanternas | "2 de 3", não conta como feito na porcentagem. |
 | E6 | Uma lanterna é apagada do Estoque | O ITEM volta a `needed` na próxima leitura. |
-| E7 | Plano só com AÇÕES (nenhum ITEM adotado) | `pct` = `null`; a faixa não usa o plano para decidir (equivale a "não medido" para o plano, sem rebaixar para "atenção" por 0%). |
-| E8 | Plano vazio | Igual ao E7. Hoje 0 itens vira 0% e põe a casa em "atenção" — é o caso da Daniela. |
+| E7 | Plano só com AÇÕES (nenhum ITEM adotado) | `pct` = AÇÕES feitas ÷ AÇÕES adotadas. O Estoque e a autonomia não mudam. |
+| E8 | Plano vazio (nada adotado) | `pct` = `null`; a faixa não usa o plano para decidir, sem rebaixar a casa para "atenção" por 0%. Hoje 0 itens vira 0% — é o caso da Daniela. |
+| E20 | Paulo marca "Encher o tanque do carro" como feita | A porcentagem da casa sobe para as três contas; nenhuma linha de `holdings` é criada; a autonomia não muda. |
+| E21 | Uma AÇÃO feita é desmarcada | A porcentagem volta; o Estoque continua igual. |
 | E9 | `/api/household` ainda não respondeu | Faixa: "— · Medindo a casa…". |
 | E10 | `/api/household` falhou (rede, 401, 503) | Faixa: "Autonomia não medida". Nunca o inventário da conta. |
 | E11 | Daniela sai da casa com 6 itens na Casa e 1 mochila pessoal com 8 itens | O Admin vê só os 6. A mochila e os 8 vão com ela. A autonomia cai na hora. |
@@ -294,7 +298,7 @@ A rota mantém a forma da resposta (telas legadas) e passa a servir o Plano da c
 5. Viewer chamando `adopt`, `not-applicable`, `PATCH` ou `DELETE` recebe 403 e nada é gravado.
 6. Viewer chamando `have` num ITEM cria o item no Estoque e recebe 200.
 7. `done` num ITEM responde 422; `have` numa AÇÃO responde 422.
-8. Plano vazio ou só com AÇÕES: `pct = null` e a faixa **não** entra em "atenção" por causa do plano.
+8. Plano vazio: `pct = null` e a faixa **não** entra em "atenção" por causa do plano. Plano com 7 de 10 ITENS cobertos e 1 de 2 AÇÕES feitas: `pct = 67` (8 ÷ 12, arredondado) nas três contas.
 9. Antes de `/api/household` responder, a faixa mostra "Medindo a casa…" e **nunca** "0.0 dias".
 10. Com `/api/household` falhando, a faixa mostra "Autonomia não medida" e não lê `/api/inventory`.
 11. Quando uma conta deixa a casa, os itens dela na Casa saem da autonomia na mesma requisição, e os itens das mochilas pessoais dela não aparecem na lista do Admin.
@@ -304,6 +308,7 @@ A rota mantém a forma da resposta (telas legadas) e passa a servir o Plano da c
 15. `/api/checklist` mantém a forma da resposta e passa a servir o Plano da casa (telas legadas não quebram).
 16. A migração roda duas vezes sem erro e não altera nenhuma linha existente; o script de classificação roda a seco por padrão.
 17. `docs/06`, `docs/37` §17–§19 e `docs/12` (tabela de incrementos) atualizados no mesmo PR da migração.
+18. Marcar ou desmarcar uma AÇÃO muda o `pct` e **não** cria, altera nem apaga nenhuma linha de `holdings`, nem muda `autonomyDays`.
 
 ---
 
@@ -314,15 +319,11 @@ A rota mantém a forma da resposta (telas legadas) e passa a servir o Plano da c
 | D-P1 | Viewer pode registrar no Estoque? | **Sim.** Adotar continua sendo de Admin/Editor. |
 | D-P2 | Conhecimento aprendido conta como item? | **Não.** Não é bem palpável; pode estar na base offline, mas não conta como item adquirido. |
 | D-P3 | O que acontece quando alguém sai da casa? | **O Admin decide** o que fica. O que está nas **mochilas pessoais** da pessoa segue com ela. |
-
+| D-P4 | AÇÕES entram na porcentagem da faixa? | **Sim, só na porcentagem.** AÇÃO não é item do Estoque. |
 | D-P5 | Item que "fica com a casa" vai para a conta de quem? | **Do Admin** que decidiu. |
 | D-P6 | O plano antigo (13 itens) volta como? | **Revisão um a um**, na tela "Revisar plano antigo". |
 
-### Ainda para o dono decidir na revisão
-
-| # | Pergunta | Proposta deste Draft |
-|---|---|---|
-| D-P4 | AÇÕES entram na porcentagem da faixa? | **Não** — contam à parte ("2 ações pendentes"). Porcentagem mede o que a casa tem. |
+Todas as perguntas do Draft estão respondidas. Falta só a aprovação do dono para **Ready**.
 
 ---
 
@@ -349,4 +350,4 @@ A rota mantém a forma da resposta (telas legadas) e passa a servir o Plano da c
 | HPLAN-T06 | Escritas do Plano com papéis (§4.3) e "Tenho" criando item no Estoque |
 | HPLAN-T07 | Saída de morador (§3.7, §4.5) |
 | HPLAN-T08 | "Revisar plano antigo" (§3.8) |
-| HPLAN-T09 | Conferência nas três contas da casa do dono; critérios 1–17 |
+| HPLAN-T09 | Conferência nas três contas da casa do dono; critérios 1–18 |
