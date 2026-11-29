@@ -53,9 +53,26 @@ export async function recordDeparture(admin: SupabaseClient, circleId: string, d
     )
     if (!items.length) return 0
 
+    /*
+     * Cada saída é um episódio novo: o retrato SUBSTITUI o de uma saída
+     * anterior do mesmo item (voltou e saiu de novo, ou saiu de outra casa),
+     * com o círculo, a quantidade e a decisão de agora (Codex P2, PR #44).
+     */
+    const agora = new Date().toISOString()
     const { error } = await admin.from('household_departure_items').upsert(
-      items.map(i => ({ circle_id: circleId, departed_id: departedId, holding_id: i.id, label: i.label, quantity: i.quantity, unit: i.unit })),
-      { onConflict: 'departed_id,holding_id', ignoreDuplicates: true },
+      items.map(i => ({
+        circle_id: circleId,
+        departed_id: departedId,
+        holding_id: i.id,
+        label: i.label,
+        quantity: i.quantity,
+        unit: i.unit,
+        decision: 'pending',
+        decided_by: null,
+        decided_at: null,
+        created_at: agora,
+      })),
+      { onConflict: 'departed_id,holding_id' },
     )
     if (error) throw new Error(`household_departure_items: ${error.message}`)
     return items.length
@@ -74,6 +91,53 @@ async function adminCircle(admin: SupabaseClient, userId: string): Promise<strin
     .eq('household_status', 'confirmed')
     .maybeSingle()
   return data?.role === 'Admin' ? (data.circle_id as string) : null
+}
+
+/**
+ * O item de quem saiu passa para o Admin, na Casa dele.
+ *
+ * "Estoque informado" (`BACKFILL`) é UM por conta e recurso (índice
+ * `holdings_one_informed_per_resource`): se o Admin já tem o informado do
+ * mesmo recurso, a quantidade SOMA no dele e o de quem saiu é apagado, em vez
+ * de mudar de dono e bater no índice (Codex P1, PR #44).
+ */
+export async function transferHolding(admin: SupabaseClient, holdingId: string, fromId: string, toId: string): Promise<void> {
+  const { data: item, error: e0 } = await admin
+    .from('holdings')
+    .select('id, resource_key, quantity, provenance')
+    .eq('id', holdingId)
+    .eq('profile_id', fromId)
+    .maybeSingle()
+  if (e0) throw new Error(`holdings: ${e0.message}`)
+  if (!item) return // já não é de quem saiu (apagado ou movido): nada a fazer
+
+  if (item.provenance === 'BACKFILL') {
+    const { data: meu, error: e1 } = await admin
+      .from('holdings')
+      .select('id, quantity')
+      .eq('profile_id', toId)
+      .eq('resource_key', item.resource_key as string)
+      .eq('provenance', 'BACKFILL')
+      .maybeSingle()
+    if (e1) throw new Error(`holdings: ${e1.message}`)
+    if (meu) {
+      const soma = (Number(meu.quantity) || 0) + (Number(item.quantity) || 0)
+      const { error: e2 } = await admin.from('holdings').update({ quantity: soma, updated_by: toId }).eq('id', meu.id as string)
+      if (e2) throw new Error(`holdings: ${e2.message}`)
+      const { error: e3 } = await admin.from('holdings').delete().eq('id', holdingId).eq('profile_id', fromId)
+      if (e3) throw new Error(`holdings: ${e3.message}`)
+      return
+    }
+  }
+
+  const house = await loadHouse(admin, toId)
+  const destino = defaultHomeOf(house, toId) ?? (await ensureDefaultHome(admin, toId))
+  const { error } = await admin
+    .from('holdings')
+    .update({ profile_id: toId, location_id: destino, updated_by: toId })
+    .eq('id', holdingId)
+    .eq('profile_id', fromId)
+  if (error) throw new Error(`holdings: ${error.message}`)
 }
 
 export type PendingDeparture = {
@@ -161,6 +225,23 @@ export async function decideDeparture(
   if (linha.decision !== 'pending') return { ok: false, status: 409, error: 'Este item já foi decidido.' }
 
   const departedId = linha.departed_id as string
+
+  /*
+   * E13 também aqui, não só na lista: a pessoa pode ter voltado a confirmar
+   * depois que o Admin abriu o cartão (Codex P2, PR #44). Os pendentes dela
+   * somem e nada é aplicado — os itens já voltaram a contar com a conta dela.
+   */
+  const { data: voltou } = await admin
+    .from('circle_members')
+    .select('user_id')
+    .eq('circle_id', circleId)
+    .eq('user_id', departedId)
+    .eq('household_status', 'confirmed')
+    .maybeSingle()
+  if (voltou) {
+    await admin.from('household_departure_items').delete().eq('circle_id', circleId).eq('departed_id', departedId).eq('decision', 'pending')
+    return { ok: false, status: 409, error: 'A pessoa voltou a morar na casa: os itens dela voltaram a contar.' }
+  }
   const token = decision === 'stays' ? await acquireStockLock(admin, [userId, departedId].sort()) : null
   try {
     if (decision === 'stays') {
@@ -180,14 +261,18 @@ export async function decideDeparture(
     if (!marcado?.length) return { ok: false, status: 409, error: 'Este item já foi decidido.' }
 
     if (decision === 'stays') {
-      const casa = await loadHouse(admin, userId)
-      const destino = defaultHomeOf(casa, userId) ?? (await ensureDefaultHome(admin, userId))
-      const { error: e2 } = await admin
-        .from('holdings')
-        .update({ profile_id: userId, location_id: destino, updated_by: userId })
-        .eq('id', linha.holding_id as string)
-        .eq('profile_id', departedId)
-      if (e2) throw new Error(`holdings: ${e2.message}`)
+      try {
+        await transferHolding(admin, linha.holding_id as string, departedId, userId)
+      } catch (e) {
+        // A mudança não aconteceu: a decisão volta a pendente, para o Admin
+        // poder tentar de novo — senão o item sumiria da lista sem ter mudado
+        // de dono (Codex P1, PR #44).
+        await admin
+          .from('household_departure_items')
+          .update({ decision: 'pending', decided_by: null, decided_at: null })
+          .eq('id', itemId)
+        throw e
+      }
       await recomputeAccount(admin, await loadHouse(admin, userId), userId)
       await recomputeAccount(admin, await loadHouse(admin, departedId), departedId)
     }
