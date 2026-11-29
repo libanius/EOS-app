@@ -149,3 +149,51 @@ describe('a faixa em repouso cabe numa linha (D-131)', () => {
     }
   }
 })
+
+/*
+ * HOUSEHOLD-PLAN-001 §3.5, E9–E10, CA 9–10.
+ *
+ * A captura da Daniela em 2026-11-28: logo depois do login, "0.0 dias ·
+ * reabasteça hoje" em vermelho numa casa de 4,0 dias. A autonomia era 0
+ * porque nada tinha carregado ainda.
+ */
+describe('casa ainda carregando ou ilegível (HOUSEHOLD-PLAN-001)', () => {
+  it('carregando, clima calmo: "medindo", nunca 0.0 dias (CA 9)', () => {
+    const v = restingVerdict({ ...base, autonomyDays: null, houseState: 'loading' })
+    expect(v.lead).toBe('—')
+    expect(v.line).toMatch(/Medindo a casa/)
+    expect(v.severity).toBe('safe') // sem cor de alarme
+    expect(v.line).not.toMatch(/reabasteça/)
+  })
+
+  it('carregando com um 0 vindo de algum lugar: ainda assim não alarma', () => {
+    const v = restingVerdict({ ...base, autonomyDays: 0, houseState: 'loading' })
+    expect(v.severity).not.toBe('critical')
+    expect(v.lead).not.toBe('0.0')
+  })
+
+  it('carregando com tempestade: a tempestade fala, não espera a casa', () => {
+    const v = restingVerdict({
+      ...base, riskState: 'critical', score: 82, stateLabel: 'Crítico', alertCount: 2,
+      autonomyDays: null, houseState: 'loading',
+    })
+    expect(v.source).toBe('weather')
+    expect(v.severity).toBe('critical')
+  })
+
+  it('casa ilegível: "não medida", mesmo que chegue um número (CA 10)', () => {
+    const v = restingVerdict({ ...base, autonomyDays: 0, houseState: 'unknown' })
+    expect(v.source).toBe('household')
+    expect(v.severity).toBe('watch')
+    expect(v.line).toMatch(/não medida/)
+  })
+
+  it('sem houseState: comportamento de antes (casa conhecida)', () => {
+    const v = restingVerdict({ ...base, autonomyDays: 0 })
+    expect(v.severity).toBe('critical')
+  })
+
+  it('inglês também', () => {
+    expect(restingVerdict({ ...base, pt: false, autonomyDays: null, houseState: 'loading' }).line).toMatch(/Measuring/)
+  })
+})

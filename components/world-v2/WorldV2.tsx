@@ -606,6 +606,7 @@ export default function WorldV2() {
     score: score ?? null,
     stateLabel,
     autonomyDays: data?.autonomyDays ?? null,
+    houseState: data?.houseState ?? 'loading',
     checklistPct: data?.checklistPct ?? 0,
     alertCount,
     pt: language === 'pt',
@@ -1153,7 +1154,8 @@ function WorldSections({
       <Card>
         <SectionLabel trailing={c.autonomyHint}>{c.autonomy}</SectionLabel>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem', margin: '0.25rem 0 1rem' }}>
-          <span className="t-figure">{formatDays(data.autonomyDays)}</span>
+          {/* `null` = casa ainda não respondeu ou não pôde ser lida: "—", nunca 0. */}
+          <span className="t-figure">{data.autonomyDays === null ? '—' : formatDays(data.autonomyDays)}</span>
           <span className="t-title2 ink-2">{data.autonomyDays === 1 ? c.day : c.days}</span>
         </div>
         {/*

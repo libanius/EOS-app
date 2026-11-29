@@ -1,5 +1,5 @@
 # SPEC — HOUSEHOLD-PLAN-001: O Plano é da casa
-Version: 0.2 | Status: **Draft** — todas as decisões do dono respondidas em 2026-11-28 (§9); aguarda aprovação para Ready | Author: Paulo Neto
+Version: 1.0 | Status: **Ready** (aprovado pelo dono em 2026-11-28, D-243; decisões em §9) | Author: Paulo Neto
 Depende de: INVENTORY-001 (estoque único), SIGNAL-002 (Ready), docs/12 (Círculos), docs/37 §15–§19 e §28
 
 > Regra 3: os edge cases estão aqui (§7) e não devem ser descobertos no código.
@@ -323,7 +323,7 @@ A rota mantém a forma da resposta (telas legadas) e passa a servir o Plano da c
 | D-P5 | Item que "fica com a casa" vai para a conta de quem? | **Do Admin** que decidiu. |
 | D-P6 | O plano antigo (13 itens) volta como? | **Revisão um a um**, na tela "Revisar plano antigo". |
 
-Todas as perguntas do Draft estão respondidas. Falta só a aprovação do dono para **Ready**.
+Todas as perguntas respondidas. Spec aprovado como **Ready** pelo dono em 2026-11-28 (D-243).
 
 ---
 
