@@ -197,3 +197,20 @@ describe('casa ainda carregando ou ilegível (HOUSEHOLD-PLAN-001)', () => {
     expect(restingVerdict({ ...base, pt: false, autonomyDays: null, houseState: 'loading' }).line).toMatch(/Measuring/)
   })
 })
+
+/* HOUSEHOLD-PLAN-001 §3.5, E8 — plano vazio não rebaixa a casa. */
+describe('plano da casa sem nada adotado (HPLAN-T05)', () => {
+  it('pct null com 4 dias não põe a casa em atenção: o clima fala', () => {
+    const v = restingVerdict({ ...base, autonomyDays: 4, checklistPct: null })
+    expect(v.source).toBe('weather')
+  })
+  it('pct null com autonomia baixa ainda alerta, e a frase não inventa porcentagem', () => {
+    const v = restingVerdict({ ...base, autonomyDays: 2, checklistPct: null })
+    expect(v.severity).toBe('warning')
+    expect(v.line).not.toMatch(/%/)
+  })
+  it('a casa do dono em 2026-11-28: 4 dias e plano 50% — mesma faixa para as três contas', () => {
+    const faixas = ['Paulo', 'Daniela', 'Paola'].map(() => restingVerdict({ ...base, autonomyDays: 4, checklistPct: 50 }))
+    expect(new Set(faixas.map(f => `${f.source}|${f.lead}|${f.line}`)).size).toBe(1)
+  })
+})

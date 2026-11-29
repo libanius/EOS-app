@@ -61,11 +61,13 @@ function doClima(riskState: string): RestingSeverity {
  * muda hoje, não amanhã. Abaixo de três, atenção — é o piso que as agências de
  * preparação usam como mínimo doméstico.
  */
-function daCasa(autonomyDays: number | null, checklistPct: number): RestingSeverity {
+function daCasa(autonomyDays: number | null, checklistPct: number | null): RestingSeverity {
   if (autonomyDays === null) return 'watch'   // não medido não vale "seguro"
   if (autonomyDays < 1) return 'critical'
   if (autonomyDays < 3) return 'warning'
-  if (checklistPct < 50) return 'watch'
+  // Plano vazio não é plano atrasado (HOUSEHOLD-PLAN-001 E8): sem nada
+  // adotado, ele não rebaixa a casa para "atenção".
+  if (checklistPct !== null && checklistPct < 50) return 'watch'
   return 'safe'
 }
 
@@ -74,7 +76,7 @@ export function restingVerdict(input: {
   score: number | null
   stateLabel: string
   autonomyDays: number | null
-  checklistPct: number
+  checklistPct: number | null
   alertCount: number
   pt: boolean
   houseState?: HouseState
@@ -142,7 +144,9 @@ export function restingVerdict(input: {
           ? (pt ? ' dias · reabasteça hoje' : ' days · restock today')
           : autonomyDays < 3
             ? (pt ? ' dias · abaixo do mínimo' : ' days · below the minimum')
-            : (pt ? ` dias · plano ${checklistPct}% feito` : ` days · plan ${checklistPct}% done`),
+            : checklistPct === null
+              ? (pt ? ' dias · nenhum plano adotado' : ' days · no plan adopted')
+              : (pt ? ` dias · plano ${checklistPct}% feito` : ` days · plan ${checklistPct}% done`),
       source: 'household',
       href: '/preparedness',
     }

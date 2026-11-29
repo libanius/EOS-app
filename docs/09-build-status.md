@@ -1,5 +1,9 @@
 # 09 — Build Status
 
+## Operational handoff 2026-11-29 — HPLAN-T05 (World lê o Plano da casa)
+
+`GET /api/plan` (`lib/household-plan-server.ts`) devolve o Plano da casa; a faixa do World usa o `pct` da casa. Esperado em produção: Paulo, Daniela e Paola com o mesmo número (50%) e a mesma faixa. Ainda por conta, até a T06: `/api/checklist` (O que falta, Preparação, legados) e o Pilot. Próximo: HPLAN-T06 — escritas com papéis e `/api/checklist` + Pilot servindo a casa.
+
 ## Operational handoff 2026-11-29 — HPLAN-T04 (funções puras do Plano da casa)
 
 `lib/household-plan.ts` + 24 testes: `housePlan`, `derivedStatus`, `canDo`, `departureSnapshot`. As Casas de todas as contas viram filhas de uma raiz virtual para a cobertura enxergar a casa inteira. Nada lê essas funções ainda. Próximo: HPLAN-T05 — `GET /api/plan`, `/api/checklist` servindo o Plano da casa e o World lendo o `pct` da casa (é aqui que as três contas passam a ver a mesma faixa).

@@ -607,7 +607,7 @@ export default function WorldV2() {
     stateLabel,
     autonomyDays: data?.autonomyDays ?? null,
     houseState: data?.houseState ?? 'loading',
-    checklistPct: data?.checklistPct ?? 0,
+    checklistPct: data?.checklistPct ?? null,
     alertCount,
     pt: language === 'pt',
   })
@@ -1113,7 +1113,7 @@ function WorldSections({
               não. O nome passa a dizer o que o número é.
             */}
             <span className={`t-display${veredito.source === 'household' ? ' accent' : ''}`} data-severity={veredito.severity}>
-              {data.checklistPct}<i>%</i>
+              {data.checklistPct === null ? '—' : <>{data.checklistPct}<i>%</i></>}
             </span>
             <span className="t-sub ink-2">{c.checklistLabel}</span>
           </div>
