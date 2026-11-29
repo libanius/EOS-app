@@ -1,6 +1,14 @@
 # 08 — Decisions Log
 
 
+## D-244 — A ligação Plano ↔ Estoque é a raiz (2026-11-29)
+
+**Contexto**: na simulação da HPLAN-T03, os itens criados pelo Pilot tinham nome livre ("Garantir 7 dias de Loratadine"). Como o "feito" de um ITEM vem do Estoque pela `resource_key`, eles nunca ficariam cobertos.
+
+**Decisão** (dono): todo ITEM aponta para uma **raiz** — hoje a `key` do catálogo do estoque. Depois deste spec, o dono quer controle de estoque por código de barras com um curador por LLM que classifica qualquer produto na raiz ("duas marcas de feijão = feijão enlatado"); o mesmo curador resolve itens de nome livre. Até lá, Pilot e EDU propõem com a raiz do catálogo e, sem raiz, quem registra a compra escolhe o item que ela cobre. HOUSEHOLD-PLAN-001 v1.1 §3.3a (D-P7); spec futuro STOCK-ROOT-001.
+
+---
+
 ## D-243 — O Plano é da casa (2026-11-28)
 
 **Contexto**: a mesma casa (três contas confirmadas, 4,0 dias de autonomia) aparecia de dois jeitos no World: o índice de risco numa conta e "4.0 dias" na outra, porque `checklistPct` vem do plano **da conta** e a Daniela não tinha nenhum requisito. O `docs/12` sempre disse que o checklist é do círculo; o código nunca seguiu, e o SIGNAL-002 §10 deixou isso para um spec próprio. No mesmo diagnóstico: logo depois do login a faixa mostrava "0.0 dias · reabasteça hoje" porque `useWorldData` começa com autonomia 0.
