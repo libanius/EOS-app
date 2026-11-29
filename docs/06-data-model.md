@@ -219,6 +219,22 @@ ou nada) e `release_stock_lock(uuid)`, `SECURITY DEFINER` executáveis só por
 `service_role` (D-234). `holdings` ganha o índice único parcial
 `holdings_one_informed_per_resource (profile_id, resource_key) WHERE provenance = 'BACKFILL'`.
 
+### household_departure_items
+> HOUSEHOLD-PLAN-001 / HPLAN-T02 (migração `20261129000000_household_plan.sql`).
+
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid | PK |
+| circle_id | uuid | FK → circles.id (casa de onde a pessoa saiu) |
+| departed_id | uuid | FK → profiles.id (quem saiu) |
+| holding_id | uuid | FK → holdings.id; apagar o item apaga o retrato |
+| label · quantity · unit | text · numeric (≥ 0) · text | **retrato** no momento da saída: o Admin não lê mais as linhas de quem saiu |
+| decision | text | `pending` · `stays` (passa para a conta do Admin que decidiu, D-P5) · `goes` (vai com a pessoa) |
+| decided_by · decided_at | uuid · timestamptz | obrigatórios na decisão (`decided_at` por CHECK; `decided_by` por gatilho, porque é `ON DELETE SET NULL` e a exclusão da conta não pode travar); nulos quando `pending` |
+| created_at | timestamptz | |
+
+Único `(departed_id, holding_id)`. Mochilas pessoais não entram (vão com a pessoa, D-P3). RLS ligada **sem política**: só o service role, depois de a rota conferir que quem pede é Admin do círculo.
+
 ### scenarios
 | Column | Type | Notes |
 |---|---|---|
@@ -458,6 +474,8 @@ criado, sem mudança, conflito e versão velha), `publish_content_package`
 |---|---|---|
 | `kits` | `id · profile_id · slug · name · icon` | Conjunto nomeado de requisitos. Sem discriminador de propósito (D-157). Único por `(profile_id, slug)` |
 | `requirements` | `id · profile_id · resource_key · label · quantity · unit · kit_id · scenario_id · location_scope_id · tier · status · provenance · provenance_ref` | O que DEVERIA existir. Chave natural `(profile_id, resource_key, kit_id, scenario_id)` com `COALESCE` — **`provenance` fica FORA dela** (D-161) |
+
+> **HOUSEHOLD-PLAN-001 (2026-11-29, D-243):** `requirements.kind` = `ITEM` (padrão; coisa física, "feito" vem do Estoque) ou `ACTION` (algo a fazer, marcado à mão, conta só na porcentagem do Plano da casa — nunca no Estoque). Migração `20261129000000_household_plan.sql`. A classificação das linhas existentes é o HPLAN-T03 (script a seco).
 
 > **SIGNAL-002 (2026-11-07, D-235):** `provenance` aceita também `PROTOCOL` (item respondido na folha de um Sinal; `provenance_ref` = slug). Migração `20261107000000_requirements_protocol_provenance.sql`.
 
