@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { syncRequirements } from '@/lib/requirements-sync'
+import { newRowStatusFor, onlyNewForViewer } from '@/lib/household-plan-server'
 import { ensureProfile } from '@/lib/ensure-profile'
 import { getOpenAIClient, getOpenAIModel } from '@/lib/openai'
 import { enforceRateLimit, rateLimitHeaders } from '@/lib/rate-limit'
@@ -165,7 +166,10 @@ export async function POST(req: NextRequest) {
    * Cutover (D-176): a geração passa a criar requisitos. `checklists` está
    * congelada como retrato para rollback.
    */
-  await syncRequirements(supabase, user.id, rows.map(r => ({ ...r, acquired: false })))
+  // HPLAN-T06: Viewer propõe; quem adota é Admin/Editor (§3.4).
+  const status = await newRowStatusFor(supabase, user.id)
+  const gravar = status === 'proposed' ? await onlyNewForViewer(user.id, rows) : rows
+  await syncRequirements(supabase, user.id, gravar.map(r => ({ ...r, acquired: false, status })))
 
   return NextResponse.json({ ok: true, count: rows.length })
 }

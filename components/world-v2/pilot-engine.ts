@@ -21,6 +21,9 @@ import { UrgencyLevel } from '@/lib/types'
 import type { WeatherSnapshot } from '@/lib/weather/types'
 import type { Household } from './useWorldData'
 
+/** Porcentagem do plano para o texto: `null` não vira "0%" (HPLAN-T06). */
+const pctTxt = (p: number | null) => (p === null ? '—' : `${p}%`)
+
 export type PilotVerdict = 'ready' | 'watch' | 'hold' | 'act'
 export type PilotIntentId = 'now' | 'stay_or_go' | 'endurance' | 'gaps' | 'outside'
 
@@ -54,7 +57,8 @@ export type PilotContext = {
     has_medical_kit: boolean
     has_communication_device: boolean
   } | null
-  checklistPct: number
+  /** Plano DA CASA (HPLAN-T06). `null` = nada adotado ou não lido. */
+  checklistPct: number | null
   waterDays: number
   foodDays: number
   powerDays: number
@@ -214,7 +218,7 @@ function answerNow(ctx: PilotContext): PilotAnswer {
           : 'The risk index is at a critical level in your area.',
       factors: [
         { label: pt ? 'Autonomia' : 'Autonomy', value: `${days(ctx.autonomyDays)} ${pt ? 'dias' : 'days'}` },
-        { label: 'Checklist', value: `${ctx.checklistPct}%` },
+        { label: 'Checklist', value: `${pctTxt(ctx.checklistPct)}` },
         ...weatherFactors(ctx, pt),
       ].slice(0, 4),
       actions: [
@@ -238,7 +242,7 @@ function answerNow(ctx: PilotContext): PilotAnswer {
             : 'Conditions are deteriorating and the household is not ready yet.'),
       factors: [
         { label: pt ? 'Limitante' : 'Bottleneck', value: `${binding.label} · ${days(binding.value)}d` },
-        { label: 'Checklist', value: `${ctx.checklistPct}%` },
+        { label: 'Checklist', value: `${pctTxt(ctx.checklistPct)}` },
         ...weatherFactors(ctx, pt),
       ].slice(0, 4),
       actions: [
@@ -260,7 +264,7 @@ function answerNow(ctx: PilotContext): PilotAnswer {
           : 'Worth using the calm to improve the household position.'),
       factors: [
         { label: pt ? 'Limitante' : 'Bottleneck', value: `${binding.label} · ${days(binding.value)}d` },
-        { label: 'Checklist', value: `${ctx.checklistPct}%` },
+        { label: 'Checklist', value: `${pctTxt(ctx.checklistPct)}` },
       ],
       actions: [
         { label: pt ? 'Preparação' : 'Preparedness', href: '/preparedness', primary: true },
@@ -289,7 +293,7 @@ function answerNow(ctx: PilotContext): PilotAnswer {
       body: pt
         ? 'Falta a ficha da família. Sem saber quem mora aí, a conta de água, comida e rota fica errada — para mais ou para menos.'
         : 'The family record is missing. Without knowing who lives there, water, food and route maths are wrong — too high or too low.',
-      factors: [{ label: 'Checklist', value: `${ctx.checklistPct}%` }],
+      factors: [{ label: 'Checklist', value: `${pctTxt(ctx.checklistPct)}` }],
       actions: [{ label: pt ? 'Cadastrar a família' : 'Record the family', href: '/family/cadastro', primary: true }],
       caveat: rosterCaveat(ctx, pt),
     }
@@ -305,7 +309,7 @@ function answerNow(ctx: PilotContext): PilotAnswer {
         : `On what is recorded, the household lasts ${days(ctx.autonomyDays)} days. That is the most urgent item on the list.`,
       factors: [
         { label: pt ? 'Autonomia' : 'Autonomy', value: `${days(ctx.autonomyDays)} ${pt ? 'dias' : 'days'}` },
-        { label: 'Checklist', value: `${ctx.checklistPct}%` },
+        { label: 'Checklist', value: `${pctTxt(ctx.checklistPct)}` },
       ],
       actions: [{ label: pt ? 'Preparação' : 'Preparedness', href: '/preparedness', primary: true }],
       caveat: rosterCaveat(ctx, pt),
@@ -323,7 +327,7 @@ function answerNow(ctx: PilotContext): PilotAnswer {
         : `The household lasts ${days(ctx.autonomyDays)} days on what is at home.`,
     factors: [
       { label: pt ? 'Autonomia' : 'Autonomy', value: `${days(ctx.autonomyDays)} ${pt ? 'dias' : 'days'}` },
-      { label: 'Checklist', value: `${ctx.checklistPct}%` },
+      { label: 'Checklist', value: `${pctTxt(ctx.checklistPct)}` },
     ],
     actions: [{ label: pt ? 'Ver plano' : 'View plan', href: '/scenario' }],
     caveat: rosterCaveat(ctx, pt),
@@ -474,9 +478,9 @@ function answerGaps(ctx: PilotContext): PilotAnswer {
       verdict: 'ready',
       headline: pt ? 'Nenhuma lacuna crítica' : 'No critical gap',
       body: pt
-        ? `Nenhuma regra do EOS disparou. O checklist está em ${ctx.checklistPct}%.`
-        : `No EOS rule fired. The checklist is at ${ctx.checklistPct}%.`,
-      factors: [{ label: 'Checklist', value: `${ctx.checklistPct}%` }],
+        ? `Nenhuma regra do EOS disparou. O checklist está em ${pctTxt(ctx.checklistPct)}.`
+        : `No EOS rule fired. The checklist is at ${pctTxt(ctx.checklistPct)}.`,
+      factors: [{ label: 'Checklist', value: `${pctTxt(ctx.checklistPct)}` }],
       actions: [{ label: pt ? 'Preparação' : 'Preparedness', href: '/preparedness' }],
       caveat: rosterCaveat(ctx, pt),
     }

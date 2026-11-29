@@ -34,6 +34,9 @@ export type PlanRowInput = {
   locationScopeId: string | null
   provenance: Provenance
   updatedAt: string
+  /** Opcionais: só a leitura do servidor preenche, para a forma legada de `/api/checklist`. */
+  tier?: 'ESSENTIAL' | 'MODERATE' | 'EXCELLENT'
+  provenanceRef?: string | null
 }
 
 /** Um lugar da casa, com quem é o dono e, se for mochila, o item que ela é. */
@@ -55,6 +58,8 @@ export type HousePlanItem = {
   by: { profileId: string; name: string; isMe: boolean }
   updatedAt: string
   provenance: Provenance
+  /** A linha que deu a última palavra — base para as escritas e para a forma legada. */
+  row: PlanRowInput
 }
 
 export type HousePlan = {
@@ -161,6 +166,7 @@ export function housePlan(input: {
       by: { profileId: r.profileId, name: names.get(r.profileId) ?? '', isMe: r.profileId === me },
       updatedAt: r.updatedAt,
       provenance: r.provenance,
+      row: r,
     })
   }
   items.sort((a, b) => a.label.localeCompare(b.label))

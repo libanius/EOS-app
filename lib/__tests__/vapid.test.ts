@@ -11,9 +11,16 @@ import {
 function parDeChaves() {
   const ecdh = createECDH('prime256v1')
   ecdh.generateKeys()
+  /*
+   * `getPrivateKey()` corta zeros à esquerda: 1 vez em 256 a chave sai com 31
+   * bytes, e `readVapid` (com razão) recusa. Era isso que fazia o CA5 falhar
+   * "às vezes" — no PR #43, por exemplo. Chave VAPID de verdade tem sempre 32
+   * bytes, então o teste completa com zeros como o `web-push` faz.
+   */
+  const privada = ecdh.getPrivateKey()
   return {
     publicKey: ecdh.getPublicKey().toString('base64url'),
-    privateKey: ecdh.getPrivateKey().toString('base64url'),
+    privateKey: Buffer.concat([Buffer.alloc(32 - privada.length), privada]).toString('base64url'),
   }
 }
 

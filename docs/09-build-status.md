@@ -1,5 +1,9 @@
 # 09 — Build Status
 
+## Operational handoff 2026-11-29 — HPLAN-T06 (escritas com papéis; checklist e Pilot da casa)
+
+Toda escrita no Plano passa por `writePlan` (`lib/household-plan-write.ts`), com a tabela de papéis do §3.4. `/api/checklist` e as rotas legadas (`toggle`, `[id]`) servem e escrevem o Plano da casa: as telas não mudaram, mas agora mostram o plano das três contas e respeitam papéis (Viewer recebe 403 em adotar/editar/apagar; a tela recarrega). Pilot lê o `pct` da casa. Spec v1.3 §4.3a registra onde cada escrita grava. Próximo: HPLAN-T07 (saída de morador).
+
 ## Operational handoff 2026-11-29 — HPLAN-T05 (World lê o Plano da casa)
 
 `GET /api/plan` (`lib/household-plan-server.ts`) devolve o Plano da casa; a faixa do World usa o `pct` da casa. Esperado em produção: Paulo, Daniela e Paola com o mesmo número (50%) e a mesma faixa. Ainda por conta, até a T06: `/api/checklist` (O que falta, Preparação, legados) e o Pilot. Próximo: HPLAN-T06 — escritas com papéis e `/api/checklist` + Pilot servindo a casa.
