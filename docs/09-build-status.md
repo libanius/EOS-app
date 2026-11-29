@@ -1,5 +1,9 @@
 # 09 — Build Status
 
+## Operational handoff 2026-11-29 — HPLAN-T07 (saída de morador)
+
+Quem sai da casa (por "sair", saindo do círculo ou removido pelo Admin) tem os itens da Casa retratados em `household_departure_items` antes da saída. O Admin vê o cartão na Família e decide item a item; "fica" move o item para a conta dele com as duas contas travadas e recalculadas. Próximo: HPLAN-T08 (revisar plano antigo).
+
 ## Operational handoff 2026-11-29 — HPLAN-T06 (escritas com papéis; checklist e Pilot da casa)
 
 Toda escrita no Plano passa por `writePlan` (`lib/household-plan-write.ts`), com a tabela de papéis do §3.4. `/api/checklist` e as rotas legadas (`toggle`, `[id]`) servem e escrevem o Plano da casa: as telas não mudaram, mas agora mostram o plano das três contas e respeitam papéis (Viewer recebe 403 em adotar/editar/apagar; a tela recarrega). Pilot lê o `pct` da casa. Spec v1.3 §4.3a registra onde cada escrita grava. Próximo: HPLAN-T07 (saída de morador).

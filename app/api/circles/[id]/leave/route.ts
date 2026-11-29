@@ -1,5 +1,7 @@
 import { type NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { recordDeparture } from '@/lib/household-departure'
 
 interface Ctx {
   params: { id: string }
@@ -44,6 +46,10 @@ export async function POST(_req: NextRequest, { params }: Ctx) {
       { status: 400 },
     )
   }
+
+  // HOUSEHOLD-PLAN-001 §3.7: sair do círculo também é sair da casa, se morava nela.
+  const admin = createAdminClient()
+  if (admin) await recordDeparture(admin, params.id, user.id)
 
   const { error } = await supabase
     .from('circle_members')

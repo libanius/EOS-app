@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { recordDeparture } from '@/lib/household-departure'
 import { createCommsNotifications, getCircleName, getProfileName } from '@/lib/comms-notifications'
 
 /**
@@ -149,6 +150,9 @@ export async function DELETE(_req: NextRequest, { params }: Ctx) {
   if (params.userId === user.id) {
     return NextResponse.json({ error: 'Para sair do círculo, use "Sair".' }, { status: 400 })
   }
+
+  // HOUSEHOLD-PLAN-001 §3.7: removido do círculo é removido da casa, se morava nela.
+  await recordDeparture(admin, params.id, params.userId)
 
   const { data, error } = await admin
     .from('circle_members')
