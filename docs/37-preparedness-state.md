@@ -577,7 +577,13 @@ Kit                          Requirement
                                tier        ESSENTIAL | MODERATE | EXCELLENT
                                status      §19
                                provenance  §18
+                               kind        ITEM | ACTION   (HOUSEHOLD-PLAN-001)
 ```
+
+> **HOUSEHOLD-PLAN-001 (2026-11-29, D-243).** O Plano é **da casa**: a leitura
+> junta os `requirements` de todas as contas confirmadas (cada conta continua
+> escrevendo só na própria linha). `kind = ITEM` é coisa física; `kind = ACTION`
+> é algo a fazer — marcado à mão, conta só na porcentagem, nunca vira Holding.
 
 **Location answers:** where is the thing physically?
 **Kit answers:** for what capability is this thing required?
@@ -657,6 +663,11 @@ proposed ──confirm──▶ needed ──holding created──▶ met
 | `needed` | The user confirmed this is genuinely required | **user only** |
 | `met` | A matching Holding covers it | **derived**, never set by hand |
 | `not_applicable` | Explicitly ruled out for this family | user only |
+
+> **HOUSEHOLD-PLAN-001 (D-243):** `met` derivado vale para `kind = ITEM`. Uma
+> `ACTION` não tem Holding: vai de `needed` a `met` pelo toque de qualquer
+> morador, e volta. Adotar (`proposed → needed`) e `not_applicable` são de
+> Admin/Editor do círculo; registrar no Estoque é de qualquer morador.
 
 Today's `checklists.acquired` boolean is a two-state version of exactly this.
 Going to three states is one increment. `met` being derived is what keeps

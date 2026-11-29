@@ -1,5 +1,9 @@
 # 09 — Build Status
 
+## Operational handoff 2026-11-29 — HPLAN-T02 (migração do Plano da casa)
+
+`20261129000000_household_plan.sql`: `requirements.kind` (`ITEM`/`ACTION`, padrão `ITEM`) e `household_departure_items` (retrato da saída de morador, só service role). Aditiva e idempotente; `npm run test:plan-sql` 15/15 em Postgres 16. Nenhum código lê as colunas novas ainda. Próximo: HPLAN-T03 — script de classificação ITEM/AÇÃO a seco, lista para o dono revisar antes do `--apply`.
+
 ## Operational handoff 2026-11-28 — HOUSEHOLD-PLAN-001 Ready + HPLAN-T01
 
 Diagnóstico com dados de produção: casa do dono (Paulo Admin, Daniela Editor, Paola Viewer, todos `confirmed` no círculo `406b0066…`) tem 75,71 L e 12 pessoa-dias = **4,0 dias** para as três contas. O "0.0 dias" que a Daniela viu às 13:12 UTC era a faixa antes da casa responder (`useWorldData` começava em 0). A diferença índice × dias entre as contas vem de `checklistPct` por conta (Paulo 1/2 = 50% → seguro → clima; Daniela 0 itens → atenção → casa). Spec `specs/HOUSEHOLD-PLAN-001-o-plano-e-da-casa.md` aprovado Ready (D-243). HPLAN-T01 entregue no PR #38. Próximo: HPLAN-T02 (migração `kind` + `household_departure_items`).

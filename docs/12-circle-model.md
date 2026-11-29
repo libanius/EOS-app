@@ -216,10 +216,11 @@ ALTER TABLE circle_members ADD COLUMN role circle_role NOT NULL DEFAULT 'viewer'
 
 | # | Nome | Depende de | Status |
 |---|---|---|---|
-| 1 | Ficha Pessoal + QR público | — | NEXT UP |
-| 2 | Círculo: convite + aprovação + roles | Incremento 1 | PLANNED |
-| 3 | Inventário: toggle compartilhar por item | Incremento 2 | PLANNED |
-| 4 | Household view no círculo | Incremento 3 | PLANNED |
+| 1 | Ficha Pessoal + QR público | — | ✅ ENTREGUE |
+| 2 | Círculo: convite + aprovação + roles | Incremento 1 | ✅ ENTREGUE |
+| 3 | Inventário: toggle compartilhar por item | Incremento 2 | ↪ SUBSTITUÍDO — estoque único da casa (INVENTORY-001, D-236) |
+| 4 | Household view no círculo | Incremento 3 | ✅ ENTREGUE (D-123, D-134) |
+| 5 | Checklist de preparação compartilhado (tabela acima) | Incremento 4 | IN PROGRESS — Plano da casa (HOUSEHOLD-PLAN-001, D-243). Até 2026-11 o código lia o checklist por conta, contrariando esta spec. |
 
 ---
 
