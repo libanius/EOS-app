@@ -202,6 +202,7 @@ export type PlanAction =
   | 'not_applicable'
   | 'edit_plan'
   | 'departure_decide'
+  | 'legacy_review'
 
 const TABELA: Record<PlanAction, HouseRole[]> = {
   view: ['Admin', 'Editor', 'Viewer'],
@@ -212,6 +213,7 @@ const TABELA: Record<PlanAction, HouseRole[]> = {
   not_applicable: ['Admin', 'Editor'],
   edit_plan: ['Admin', 'Editor'],
   departure_decide: ['Admin'],
+  legacy_review: ['Admin'],
 }
 
 /**

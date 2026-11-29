@@ -235,6 +235,19 @@ ou nada) e `release_stock_lock(uuid)`, `SECURITY DEFINER` executáveis só por
 
 Único `(departed_id, holding_id)`. Mochilas pessoais não entram (vão com a pessoa, D-P3). RLS ligada **sem política**: só o service role, depois de a rota conferir que quem pede é Admin do círculo.
 
+### legacy_plan_reviews
+> HOUSEHOLD-PLAN-001 §3.8a, §4.7 / HPLAN-T08 (migração `20261129010000_legacy_plan_reviews.sql`).
+
+| Column | Type | Notes |
+|---|---|---|
+| checklist_id | uuid | PK, FK → checklists.id: uma linha antiga é revisada uma vez só |
+| profile_id | uuid | FK → profiles.id (dono da linha antiga = o Admin que revisa) |
+| decision | text | `brought` (trazida para o Plano) · `discarded` |
+| plan_key | text | chave do Plano (`raiz\|kit\|cenário`) criada ou já existente (E24); obrigatória se `brought`, nula se `discarded` (CHECK) |
+| decided_by · decided_at | uuid · timestamptz | quem e quando |
+
+Trazer grava a revisão e a linha do Plano juntas pela função `bring_legacy_plan_row(uuid, uuid, text, jsonb)` (uma transação; `EXECUTE` só para `service_role`). `checklists` nunca é alterada pela revisão (regra 9). RLS ligada **sem política**: só o service role, depois de a rota conferir que quem pede é o Admin da casa (ou a conta que mora sozinha).
+
 ### scenarios
 | Column | Type | Notes |
 |---|---|---|

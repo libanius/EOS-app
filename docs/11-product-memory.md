@@ -1,6 +1,8 @@
 # 11 — Product Memory
 
 
+**`checklists` só volta pela revisão do Admin, e revisada não volta (29 Nov 2026).** As linhas antigas são do Paulo, todas de nome livre. "Revisar plano antigo" (O que falta) é só Admin; a decisão fica em `legacy_plan_reviews` (PK = `checklist_id`), gravada junto com a linha do Plano pela função `bring_legacy_plan_row` (uma transação). Item trazido sem unidade recebe a primeira unidade da raiz, senão a cobertura fica `unknown`. Pendente é só pela chave: a Loratadine antiga aparece mesmo com a nova no plano, por design (o app não liga por nome parecido). Raiz `custom:<nome>` é a mesma chave que o Estoque grava para esse nome. HOUSEHOLD-PLAN-001 v1.4 §3.8a, D-245.
+
 **O `id` de `/api/checklist` não é mais id de linha (29 Nov 2026).** Desde a HPLAN-T06 é a chave do item no Plano da casa (`raiz|kit|cenário`, codificada), porque o item pode ter linhas em várias contas. Escrever no Plano: sempre por `writePlan`. Estado e edição vão na linha de quem age; apagar vai em todas as contas da casa. Renomear não muda a raiz. HOUSEHOLD-PLAN-001 v1.3 §4.3a.
 
 **Plano e Estoque se ligam pela RAIZ, não pelo nome (29 Nov 2026).** `requirements.resource_key` de um ITEM tem que ser uma `key` de `lib/resource-catalog.ts`; nome livre ("garantir-7-dias-de-loratadine") nunca é coberto. O Pilot ainda cria nomes livres até a HPLAN-T10. O dono quer, depois, código de barras + curador por LLM que classifica produtos na raiz (STOCK-ROOT-001). D-244.

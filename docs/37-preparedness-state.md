@@ -584,6 +584,11 @@ Kit                          Requirement
 > junta os `requirements` de todas as contas confirmadas (cada conta continua
 > escrevendo só na própria linha). `kind = ITEM` é coisa física; `kind = ACTION`
 > é algo a fazer — marcado à mão, conta só na porcentagem, nunca vira Holding.
+>
+> **HPLAN-T08 (D-245).** As linhas de `checklists` (congelada) só voltam pela
+> revisão do Admin, uma a uma: trazidas viram uma linha `needed` do Admin com o
+> tipo e a raiz que ele escolheu; a decisão fica em `legacy_plan_reviews` e a
+> linha revisada não volta mais.
 
 **Location answers:** where is the thing physically?
 **Kit answers:** for what capability is this thing required?

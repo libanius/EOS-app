@@ -1,5 +1,5 @@
 # SPEC — HOUSEHOLD-PLAN-001: O Plano é da casa
-Version: 1.3 | Status: **Ready** (aprovado pelo dono em 2026-11-28, D-243; v1.1 aprovada em 2026-11-29: ligação pela raiz, §3.3a, D-P7; v1.2: §11 — `/api/checklist` muda junto com as escritas; v1.3: §4.3a — onde cada escrita grava, achados da HPLAN-T06) | Author: Paulo Neto
+Version: 1.4 | Status: **Ready** (aprovado pelo dono em 2026-11-28, D-243; v1.1 aprovada em 2026-11-29: ligação pela raiz, §3.3a, D-P7; v1.2: §11 — `/api/checklist` muda junto com as escritas; v1.3: §4.3a — onde cada escrita grava, achados da HPLAN-T06; v1.4 aprovada em 2026-11-29: §3.8a e §4.7 — como a revisão do plano antigo grava, achados da HPLAN-T08, D-P8) | Author: Paulo Neto
 Depende de: INVENTORY-001 (estoque único), SIGNAL-002 (Ready), docs/12 (Círculos), docs/37 §15–§19 e §28
 
 > Regra 3: os edge cases estão aqui (§7) e não devem ser descobertos no código.
@@ -150,6 +150,25 @@ O backfill de agosto (PREP-T10c) copiou o checklist antigo para `requirements`, 
 
 Este spec **não** restaura nada automaticamente. Entrega uma tela única **"Revisar plano antigo"**, só para Admin, que lista as linhas de `checklists` sem correspondente em `requirements`, já separadas em ITEM e AÇÃO, com **Trazer para o plano** ou **Descartar**. Item marcado como "tenho" no antigo, ao ser trazido, pergunta "Ainda tem? Registrar no Estoque".
 
+### 3.8a Como a revisão funciona (v1.4, achados da HPLAN-T08)
+
+Achados nos dados de 2026-11-29: as 13 linhas antigas são da conta do Paulo, todas com nome livre (nenhuma é raiz do catálogo) e sem cenário. 7 estão marcadas: 5 vieram do EDU como "adquira/compre/garanta" e 2 do EDU são conhecimento ("Avoid cars…", "Get behind a sturdy barrier…"). A Loratadine antiga tem outra chave e não casa com a Loratadine que já está no plano.
+
+1. **Quem vê:** só o Admin da casa, e só as linhas **da conta dele**. Conta sem casa (mora sozinha) é Admin de si mesma. Editor e Viewer não veem a entrada; a rota responde 403.
+2. **Onde:** na tela do Plano, uma linha "Revisar plano antigo · 13", visível só quando há linhas pendentes. Abre uma lista, uma linha por vez, em português. A lista mostra se a linha estava marcada no antigo ("marcado como tenho/feito").
+3. **Pendente** = linha de `checklists` do Admin que (a) não foi revisada e (b) cuja `canonical_key` não está no Plano da casa (em `requirements` de qualquer conta confirmada). A ligação é só pela chave, nunca por nome parecido: a Loratadine antiga aparece, e o Admin descarta.
+4. **Trazer para o plano** pede duas escolhas, **sem nada pré-marcado** (o app não adivinha, D-P7):
+   - **Item** ou **Ação**. Conhecimento (D-P2) não é item: o Admin traz como Ação ou descarta.
+   - Se Item, **a raiz**: uma do catálogo do Estoque ou "Outro nome", que vira a raiz própria `custom:<nome>` (é a mesma chave que o Estoque grava quando alguém registra um item com esse nome).
+   - O nome pode ser editado antes de trazer ("Adquira fio de feno de polipropileno para amarrações…" → "Fio de polipropileno").
+5. A linha nova é do Admin: `status = needed` (trazer é adotar), quantidade, unidade e nível do antigo, procedência pela regra do backfill (`splitKitType`: `EDU_CONTENT` → EDU, `PILOT_RECOMMENDATION` → PILOT).
+6. **Já marcado no antigo:**
+   - Item → depois de trazer, pergunta "Ainda tem? Registrar no Estoque". Sim = a mesma escrita do "Já tenho" (§4.3): cria 1 unidade no Estoque, na Casa do Admin. Não = fica "a casa ainda não tem".
+   - Ação → pergunta "Já foi feita?". Sim = `done`. Não = fica a fazer.
+7. **Descartar** só grava a revisão: nada vai para o Plano nem para o Estoque, e a linha não volta mais.
+8. `checklists` **nunca** é alterada (regra 9). A revisão fica numa tabela própria (§4.7).
+9. Linha trazida que depois é apagada do Plano **não** volta para a revisão: já foi revisada.
+
 ---
 
 ## 4. Data Contract
@@ -249,6 +268,31 @@ A rota mantém a forma da resposta (telas legadas) e passa a servir o Plano da c
 - `POST /api/household/departures/{id}` `{ "decision": "stays" | "goes" }` (Admin).
 - O retrato é gravado no mesmo caminho que hoje chama `beginCoverageChange` / `endCoverageChange` quando a conta deixa a casa.
 
+### 4.7 Revisão do plano antigo (v1.4)
+
+```sql
+CREATE TABLE IF NOT EXISTS legacy_plan_reviews (
+  checklist_id  uuid PRIMARY KEY REFERENCES checklists(id) ON DELETE CASCADE,
+  profile_id    uuid NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  decision      text NOT NULL CHECK (decision IN ('brought','discarded')),
+  plan_key      text,                    -- a chave do Plano criada ao trazer (resource_key|kit|cenário)
+  decided_by    uuid NOT NULL REFERENCES profiles(id),
+  decided_at    timestamptz NOT NULL DEFAULT now(),
+  CHECK ((decision = 'brought') = (plan_key IS NOT NULL))
+);
+ALTER TABLE legacy_plan_reviews ENABLE ROW LEVEL SECURITY;
+-- Sem policy; REVOKE de anon/authenticated. Só service role, depois de conferir que quem pede é Admin (§3.8a.1).
+```
+
+- `GET /api/plan/legacy` → `{ items: [{ id, label, kind_hint: null, wasMarked, tier, quantity, unit, source: 'EDU'|'PILOT'|'MANUAL' }], roots: [catálogo] }`. 403 para não-Admin.
+- `POST /api/plan/legacy/:id` com `{ action: 'bring', kind, root?, label? }` ou `{ action: 'discard' }`.
+  - `bring` sem `kind`, ou ITEM sem raiz, ou raiz fora do catálogo e sem `custom:` → 422.
+  - Linha já revisada → 409 "Já revisada". Linha de outra conta → 404.
+  - Se a chave escolhida **já está no Plano da casa** (ex.: Loratadine → `remedios-reserva`), nada é criado: a revisão grava `brought` com a chave existente e a resposta diz "Já está no plano da casa".
+  - **Uma transação só** (função `bring_legacy_plan_row`, executável só pelo service role): a revisão e a linha do Plano entram juntas ou nenhuma entra. Linha do Plano que falha não deixa a revisão gravada (o Admin tenta de novo).
+  - **Unidade do Item:** a do antigo se a raiz aceita; senão a primeira unidade da raiz, a mesma que "Ainda tem? Sim" grava no Estoque. Unidade nula numa raiz consumível deixaria a cobertura em `unknown` e o item nunca coberto (achado da revisão do PR #45).
+  - A resposta de `bring` devolve a `key` do Plano; a pergunta "Ainda tem?"/"Já foi feita?" usa as escritas que já existem (`have` / `done` em `/api/plan/:key/:op`).
+
 ### 4.6 Funções puras (com teste)
 
 - `housePlan(rowsPorConta, holdingsDaCasa, papeis, me)` → itens do Plano, `pct` (ITENS + AÇÕES), `itemsDone/itemsTotal`, `actionsDone/actionsTotal`.
@@ -308,6 +352,11 @@ A rota mantém a forma da resposta (telas legadas) e passa a servir o Plano da c
 | E18 | Conta sem casa (mora sozinha) | O Plano da casa é o plano dela; tudo igual a hoje. |
 | E22 | ITEM de nome livre do Pilot ("Garantir 7 dias de Loratadine") | Sem raiz, nunca seria coberto. Linhas existentes: ligadas à raiz pelo dono (HPLAN-T03). Novas: o Pilot propõe já com a raiz (HPLAN-T10). |
 | E23 | Compra registrada sem raiz que sirva | Quem registra escolhe qual ITEM do Plano ela cobre; a ligação fica gravada. |
+| E24 | Admin traz a Loratadine antiga e escolhe a raiz `remedios-reserva`, que já está no Plano | Nada é criado; a linha some da revisão; aviso "Já está no plano da casa". |
+| E25 | Dois toques no mesmo "Trazer" (rede lenta) | A primeira gravação vale; a segunda recebe 409 e nenhuma segunda linha é criada. |
+| E26 | Admin traz "Avoid cars, mobile homes…" | Só pode vir como Ação ou ser descartada se ele escolher; o app não sugere Item. |
+| E27 | Daniela (Editor) abre `/api/plan/legacy` | 403; a entrada não aparece na tela dela. |
+| E28 | Linha antiga marcada como "tenho" trazida como Item, e o Admin responde "Não" a "Ainda tem?" | O Item entra como "a casa ainda não tem"; nada no Estoque. |
 | E19 | Mesma chave como ITEM numa conta e AÇÃO em outra | Vale o `kind` da linha mais recente; o script de classificação lista o conflito para o dono. |
 
 ---
@@ -332,6 +381,10 @@ A rota mantém a forma da resposta (telas legadas) e passa a servir o Plano da c
 16. A migração roda duas vezes sem erro e não altera nenhuma linha existente; o script de classificação roda a seco por padrão.
 17. `docs/06`, `docs/37` §17–§19 e `docs/12` (tabela de incrementos) atualizados no mesmo PR da migração.
 18. Marcar ou desmarcar uma AÇÃO muda o `pct` e **não** cria, altera nem apaga nenhuma linha de `holdings`, nem muda `autonomyDays`.
+19. (v1.4) Trazer uma linha cria **exatamente uma** linha em `requirements` da conta do Admin, com o tipo e a raiz que ele escolheu, e grava a revisão; descartar grava só a revisão. Nenhuma linha de `checklists` muda.
+20. (v1.4) Linha revisada (trazida ou descartada) nunca mais aparece na revisão, mesmo se a linha do Plano for apagada depois.
+21. (v1.4) "Ainda tem? Sim" cria 1 unidade no Estoque e o Item fica coberto; "Já foi feita? Sim" marca a Ação; "Não" não escreve nada além da linha do Plano.
+22. (v1.4) A migração `legacy_plan_reviews` roda duas vezes sem erro, sem policy para `anon`/`authenticated`.
 
 ---
 
@@ -345,6 +398,7 @@ A rota mantém a forma da resposta (telas legadas) e passa a servir o Plano da c
 | D-P4 | AÇÕES entram na porcentagem da faixa? | **Sim, só na porcentagem.** AÇÃO não é item do Estoque. |
 | D-P5 | Item que "fica com a casa" vai para a conta de quem? | **Do Admin** que decidiu. |
 | D-P6 | O plano antigo (13 itens) volta como? | **Revisão um a um**, na tela "Revisar plano antigo". |
+| D-P8 | (v1.4, aprovada em 2026-11-29) Como a revisão do plano antigo grava? | Tabela própria `legacy_plan_reviews`; trazer pede Item/Ação e raiz, sem pré-marcar; linha marcada no antigo pergunta "Ainda tem?"/"Já foi feita?". |
 | D-P7 | Como um item de nome livre se liga ao Estoque? (2026-11-29) | Pela **raiz**. Hoje, a raiz do catálogo; depois, o curador por LLM do STOCK-ROOT-001 (com código de barras). As 2 linhas do Paulo foram ligadas à mão: Loratadine → `remedios-reserva`, baterias → `pilhas`, ambas ITEM. |
 
 Todas as perguntas respondidas. Spec aprovado como **Ready** pelo dono em 2026-11-28 (D-243).
@@ -374,6 +428,6 @@ Todas as perguntas respondidas. Spec aprovado como **Ready** pelo dono em 2026-1
 | HPLAN-T05 | `GET /api/plan`; World lendo o `pct` da casa (v1.2: `/api/checklist` e Pilot passam para a T06) |
 | HPLAN-T06 | Escritas do Plano com papéis (§4.3) e "Tenho" criando item no Estoque; `/api/checklist` e o Pilot passam a servir o Plano da casa |
 | HPLAN-T07 | Saída de morador (§3.7, §4.5) |
-| HPLAN-T08 | "Revisar plano antigo" (§3.8) |
+| HPLAN-T08 | "Revisar plano antigo" (§3.8, §3.8a, §4.7, E24–E28, CA 19–22) — migração `legacy_plan_reviews` |
 | HPLAN-T09 | Conferência nas três contas da casa do dono; critérios 1–18 |
 | HPLAN-T10 | Pilot e EDU propõem ITENS com a raiz do catálogo; "isto cobre aquele item" no registro da compra (§3.3a, E22–E23) |

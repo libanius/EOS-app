@@ -1,6 +1,14 @@
 # 08 — Decisions Log
 
 
+## D-245 — O plano antigo volta pela revisão do Admin (2026-11-29)
+
+**Contexto**: na HPLAN-T08, as 13 linhas antigas do Paulo têm todas nome livre; 7 marcadas, das quais 2 são conhecimento do EDU. A Loratadine antiga tem outra chave e não casa com a do plano. O spec v1.3 não dizia como gravar o descarte nem que tipo e raiz uma linha trazida recebe.
+
+**Decisão** (dono, spec v1.4 §3.8a, D-P8): tabela própria `legacy_plan_reviews` (checklists continua congelada). Trazer pede Item ou Ação e, se Item, a raiz do catálogo ou "Outro nome" (`custom:`), **sem nada pré-marcado**. Linha marcada no antigo pergunta "Ainda tem? Registrar no Estoque" (Item) ou "Já foi feita?" (Ação). Raiz que já está no Plano não duplica. Revisada não volta.
+
+---
+
 ## D-244 — A ligação Plano ↔ Estoque é a raiz (2026-11-29)
 
 **Contexto**: na simulação da HPLAN-T03, os itens criados pelo Pilot tinham nome livre ("Garantir 7 dias de Loratadine"). Como o "feito" de um ITEM vem do Estoque pela `resource_key`, eles nunca ficariam cobertos.
