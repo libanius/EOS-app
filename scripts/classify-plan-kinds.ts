@@ -12,22 +12,24 @@
  * não mexe em status. Rodar de novo não muda nada.
  */
 import { readFileSync } from 'fs'
+import { resolve } from 'path'
 import { config } from 'dotenv'
 import { createClient } from '@supabase/supabase-js'
 import { planKindChanges, type PlanOverride, type PlanRow } from '../lib/plan-kind'
 
 config({ path: '.env.local' })
-const URL = process.env.NEXT_PUBLIC_SUPABASE_URL
+// Não chamar de `URL`: sombreia o construtor global (Codex P1, PR #40).
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL
 const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY
-if (!URL || !KEY) {
+if (!SUPABASE_URL || !KEY) {
   console.error('Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY')
   process.exit(1)
 }
 const APLICAR = process.argv.includes('--apply')
-const admin = createClient(URL, KEY, { auth: { persistSession: false } })
+const admin = createClient(SUPABASE_URL, KEY, { auth: { persistSession: false } })
 
 async function main() {
-  const raw = JSON.parse(readFileSync(new URL('./plan-kind-overrides.json', import.meta.url), 'utf8')) as Record<string, unknown>
+  const raw = JSON.parse(readFileSync(resolve(process.cwd(), 'scripts/plan-kind-overrides.json'), 'utf8')) as Record<string, unknown>
   const overrides = Object.fromEntries(Object.entries(raw).filter(([k]) => !k.startsWith('_'))) as Record<string, PlanOverride>
 
   const { data, error } = await admin.from('requirements').select('id, resource_key, label, kind')
