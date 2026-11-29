@@ -2,7 +2,7 @@
 
 ## Operational handoff 2026-11-29 — HPLAN-T03 (classificação ITEM/AÇÃO) + spec v1.1
 
-Spec HOUSEHOLD-PLAN-001 v1.1 (§3.3a, D-244): o ITEM se liga ao Estoque pela **raiz** do catálogo. `lib/plan-kind.ts` + `npm run classify:plan` (a seco por padrão; correções do dono em `scripts/plan-kind-overrides.json`). Simulação contra produção: 4 linhas — 2 nomes livres → AÇÃO, 2 itens do Pilot do Paulo ligados à raiz (`remedios-reserva`, `pilhas`). **Pendente: autorização explícita do dono para gravar em produção** (o classificador de segurança do agente bloqueou a escrita sem ela). Depois: HPLAN-T04 (funções puras do Plano da casa). HPLAN-T10 (Pilot/EDU propõem com raiz) e o futuro STOCK-ROOT-001 (código de barras + curador LLM) estão registrados.
+Spec HOUSEHOLD-PLAN-001 v1.1 (§3.3a, D-244): o ITEM se liga ao Estoque pela **raiz** do catálogo. `lib/plan-kind.ts` + `npm run classify:plan` (a seco por padrão; correções do dono em `scripts/plan-kind-overrides.json`). Simulação contra produção: 4 linhas — 2 nomes livres → AÇÃO, 2 itens do Pilot do Paulo ligados à raiz (`remedios-reserva`, `pilhas`). **Gravada em produção em 2026-11-29** com autorização do dono e conferida (4 linhas, ITEM 2 / AÇÃO 2, nenhum ITEM sem raiz). Próximo: HPLAN-T04 (funções puras do Plano da casa). HPLAN-T10 (Pilot/EDU propõem com raiz) e o futuro STOCK-ROOT-001 (código de barras + curador LLM) estão registrados.
 
 ## Operational handoff 2026-11-29 — HPLAN-T02 (migração do Plano da casa)
 
