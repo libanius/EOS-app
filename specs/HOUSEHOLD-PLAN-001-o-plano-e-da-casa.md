@@ -289,6 +289,8 @@ ALTER TABLE legacy_plan_reviews ENABLE ROW LEVEL SECURITY;
   - `bring` sem `kind`, ou ITEM sem raiz, ou raiz fora do catálogo e sem `custom:` → 422.
   - Linha já revisada → 409 "Já revisada". Linha de outra conta → 404.
   - Se a chave escolhida **já está no Plano da casa** (ex.: Loratadine → `remedios-reserva`), nada é criado: a revisão grava `brought` com a chave existente e a resposta diz "Já está no plano da casa".
+  - **Uma transação só** (função `bring_legacy_plan_row`, executável só pelo service role): a revisão e a linha do Plano entram juntas ou nenhuma entra. Linha do Plano que falha não deixa a revisão gravada (o Admin tenta de novo).
+  - **Unidade do Item:** a do antigo se a raiz aceita; senão a primeira unidade da raiz, a mesma que "Ainda tem? Sim" grava no Estoque. Unidade nula numa raiz consumível deixaria a cobertura em `unknown` e o item nunca coberto (achado da revisão do PR #45).
   - A resposta de `bring` devolve a `key` do Plano; a pergunta "Ainda tem?"/"Já foi feita?" usa as escritas que já existem (`have` / `done` em `/api/plan/:key/:op`).
 
 ### 4.6 Funções puras (com teste)

@@ -6,7 +6,7 @@
  * Item/Ação e, se Item, a raiz — nada pré-marcado, D-P7) ou descartar. A
  * decisão fica em `legacy_plan_reviews`; linha revisada não volta (§3.8a.9).
  *
- * As funções puras (`pendingLegacy`, `parseBring`, `bringKey`) decidem; as
+ * As funções puras (`pendingLegacy`, `parseBring`, `bringUnit`) decidem; as
  * de servidor só buscam e gravam, com o service role DEPOIS de conferir que
  * quem pede é o Admin da casa (ou a conta que mora sozinha, E18).
  */
@@ -16,7 +16,7 @@ import { canDo, planKey } from './household-plan'
 import { myRole, readHouseRows } from './household-plan-server'
 import { loadHouse } from './inventory-server'
 import { splitKitType } from './requirements'
-import { RESOURCE_CATALOG, catalogEntry, customKey, CUSTOM_PREFIX } from './resource-catalog'
+import { RESOURCE_CATALOG, catalogEntry, customKey, CUSTOM_PREFIX, unitsFor } from './resource-catalog'
 import type { Provenance, RequirementTier } from './requirements'
 
 export type LegacyRow = {
@@ -90,6 +90,18 @@ export function bringResourceKey(b: Bring, legacy: Pick<LegacyRow, 'canonical_ke
   return b.root ?? legacy.canonical_key
 }
 
+/**
+ * A unidade da linha nova. Item: a do antigo só se a raiz aceita; senão a
+ * primeira unidade da raiz — a MESMA que "Ainda tem? Sim" grava no Estoque.
+ * Unidade nula ou de outra medida deixaria a cobertura em `unknown` e o item
+ * nunca coberto (Codex P2, PR #45). Ação: a do antigo.
+ */
+export function bringUnit(b: Bring, legacy: Pick<LegacyRow, 'unit'>): string | null {
+  if (b.kind !== 'ITEM' || !b.root) return legacy.unit
+  const aceitas = unitsFor(b.root)
+  return legacy.unit && aceitas.includes(legacy.unit) ? legacy.unit : aceitas[0]
+}
+
 /* ── Servidor ─────────────────────────────────────────────────────────── */
 
 const COLS = 'id, canonical_key, item_name, tier, quantity, unit, acquired, kit_type, scenario_id'
@@ -154,34 +166,28 @@ export async function reviewLegacy(admin: SupabaseClient, userId: string, checkl
   const existed = ok.planKeys.has(key)
 
   /*
-   * A revisão é gravada ANTES da linha do Plano: a chave primária dela é o que
-   * impede dois toques de criarem duas linhas (E25). Se a linha do Plano
-   * falhar, a revisão é desfeita e o Admin pode tentar de novo.
+   * Revisão + linha do Plano numa transação só (`bring_legacy_plan_row`):
+   * se a linha do Plano falhar, a revisão também não fica, e o Admin tenta
+   * de novo. A chave primária da revisão barra o segundo toque (E25).
+   * (Codex P2, PR #45.)
    */
-  const { error: e1 } = await admin.from('legacy_plan_reviews').insert({ checklist_id: legacy.id, profile_id: userId, decision: 'brought', plan_key: key, decided_by: userId })
-  if (e1) { if (e1.code === '23505') return JA_REVISADA; throw new Error(`legacy_plan_reviews: ${e1.message}`) }
-
-  if (!existed) {
-    const { error: e2 } = await admin.from('requirements').insert({
-      profile_id: userId,
+  const { error: e1 } = await admin.rpc('bring_legacy_plan_row', {
+    p_checklist_id: legacy.id,
+    p_profile_id: userId,
+    p_plan_key: key,
+    p_requirement: existed ? null : {
       resource_key: resourceKey,
       label: b.label,
       kind: b.kind,
-      status: 'needed',
       quantity: Number(legacy.quantity) || 1,
-      unit: legacy.unit,
+      unit: bringUnit(b, legacy),
       tier: legacy.tier ?? 'ESSENTIAL',
-      kit_id: null,
       scenario_id: legacy.scenario_id,
       provenance: splitKitType(legacy.kit_type).provenance,
-      provenance_ref: null,
-      updated_at: new Date().toISOString(),
-    })
-    if (e2) {
-      await admin.from('legacy_plan_reviews').delete().eq('checklist_id', legacy.id).eq('profile_id', userId)
-      throw new Error(`requirements insert: ${e2.message}`)
-    }
-  }
+    },
+  })
+  if (e1) { if (e1.code === '23505') return JA_REVISADA; throw new Error(`bring_legacy_plan_row: ${e1.message}`) }
+
   // Já no plano (E24): não pergunta "Ainda tem?" — o item da casa já tem seu estado.
   return { ok: true, decision: 'brought', key, kind: b.kind, existed, wasMarked: !existed && legacy.acquired === true }
 }

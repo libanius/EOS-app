@@ -7,7 +7,8 @@ jest.mock('@/lib/household-plan-server', () => ({ myRole: jest.fn(), readHouseRo
 import { loadHouse } from '@/lib/inventory-server'
 import { myRole, readHouseRows } from '@/lib/household-plan-server'
 import { canDo } from '@/lib/household-plan'
-import { legacyReviewList, parseBring, pendingLegacy, reviewLegacy, type LegacyRow } from '@/lib/legacy-plan'
+import { coverRequirement } from '@/lib/coverage'
+import { bringUnit, legacyReviewList, parseBring, pendingLegacy, reviewLegacy, type LegacyRow } from '@/lib/legacy-plan'
 
 const PAULO = 'paulo'
 const row = (o: Partial<LegacyRow> = {}): LegacyRow => ({
@@ -33,7 +34,11 @@ function fakeAdmin(answers: Record<string, unknown>, errors: Record<string, { co
     })
     return api
   }
-  return { from, calls }
+  const rpc = (fn: string, args: unknown) => {
+    calls.push({ table: `rpc:${fn}`, op: 'rpc', payload: args, filters: [] })
+    return Promise.resolve({ data: null, error: errors[`rpc:${fn}`] ?? null })
+  }
+  return { from, rpc, calls }
 }
 
 function casa(role: string | null, rows: Array<{ resourceKey: string; kitId?: string | null; scenarioId?: string | null }> = []) {
@@ -65,6 +70,24 @@ describe('parseBring (§3.8a.4)', () => {
   it('"Outro nome" vira raiz própria custom: pelo nome editado', () =>
     expect(parseBring({ kind: 'ITEM', root: 'custom', label: 'Fio de polipropileno' }, 'x')).toEqual({ kind: 'ITEM', root: 'custom:fio-de-polipropileno', label: 'Fio de polipropileno' }))
   it('Ação mantém o nome antigo se nenhum vier', () => expect(parseBring({ kind: 'ACTION' }, 'Avoid cars')).toEqual({ kind: 'ACTION', root: null, label: 'Avoid cars' }))
+})
+
+describe('bringUnit (Codex P2, PR #45)', () => {
+  it('Item de raiz contável sem unidade no antigo → a unidade que o "Ainda tem?" grava', () =>
+    expect(bringUnit({ kind: 'ITEM', root: 'pilhas', label: 'x' }, { unit: null })).toBe('un'))
+  it('unidade do antigo que a raiz aceita é mantida', () =>
+    expect(bringUnit({ kind: 'ITEM', root: 'agua', label: 'x' }, { unit: 'L' })).toBe('L'))
+  it('unidade de outra medida é trocada pela da raiz', () =>
+    expect(bringUnit({ kind: 'ITEM', root: 'pilhas', label: 'x' }, { unit: 'kg' })).toBe('un'))
+  it('a Codex reproduziu: pilhas trazidas + "Sim, registrar" ficam cobertas', () => {
+    const casaLoc = [{ id: 'casa', parentId: null, isDefault: true }] as never
+    const tem = [{ locationId: 'casa', resourceKey: 'pilhas', label: 'Pilhas', kind: 'CONSUMABLE' as const, quantity: 1, unit: 'un' }]
+    const req = (unit: string | null) => ({ resourceKey: 'pilhas', quantity: 1, unit, locationScopeId: null, status: 'needed' as const })
+    expect(coverRequirement(req(null), tem, casaLoc, 'casa').status).toBe('unknown') // o defeito
+    expect(coverRequirement(req(bringUnit({ kind: 'ITEM', root: 'pilhas', label: 'x' }, { unit: null })), tem, casaLoc, 'casa').status).toBe('covered')
+  })
+  it('Ação mantém a do antigo', () =>
+    expect(bringUnit({ kind: 'ACTION', root: null, label: 'x' }, { unit: null })).toBeNull())
 })
 
 describe('quem revisa (§3.8a.1, E27)', () => {
@@ -111,15 +134,18 @@ describe('reviewLegacy', () => {
     expect(escritas[0]).toMatchObject({ table: 'legacy_plan_reviews', op: 'insert', payload: { decision: 'discarded', decided_by: PAULO } })
   })
 
-  it('trazer Item cria UMA linha needed do Admin com a raiz escolhida, e pede "Ainda tem?" (CA 19, 21)', async () => {
+  it('trazer Item: UMA chamada transacional com a linha needed do Admin e a raiz escolhida; pede "Ainda tem?" (CA 19, 21)', async () => {
     casa('Admin')
     const admin = fakeAdmin({ 'checklists:select': row(), 'legacy_plan_reviews:select': [] })
     const r = await reviewLegacy(admin as never, PAULO, 'l1', { action: 'bring', kind: 'ITEM', root: 'custom', label: 'Fio de polipropileno' })
     expect(r).toEqual({ ok: true, decision: 'brought', key: 'custom:fio-de-polipropileno||', kind: 'ITEM', existed: false, wasMarked: true })
-    const ins = admin.calls.filter(c => c.table === 'requirements' && c.op === 'insert')
-    expect(ins).toHaveLength(1)
-    expect(ins[0].payload).toMatchObject({ profile_id: PAULO, resource_key: 'custom:fio-de-polipropileno', label: 'Fio de polipropileno', kind: 'ITEM', status: 'needed', provenance: 'EDU' })
-    expect(admin.calls.some(c => c.table === 'checklists' && c.op !== 'select')).toBe(false)
+    const rpc = admin.calls.filter(c => c.op === 'rpc')
+    expect(rpc).toHaveLength(1)
+    expect(rpc[0].payload).toMatchObject({
+      p_checklist_id: 'l1', p_profile_id: PAULO, p_plan_key: 'custom:fio-de-polipropileno||',
+      p_requirement: { resource_key: 'custom:fio-de-polipropileno', label: 'Fio de polipropileno', kind: 'ITEM', unit: 'un', provenance: 'EDU' },
+    })
+    expect(admin.calls.some(c => c.op === 'insert' || c.op === 'delete')).toBe(false)
   })
 
   it('trazer Ação usa a chave antiga e não tem raiz', async () => {
@@ -129,13 +155,12 @@ describe('reviewLegacy', () => {
     expect(r).toMatchObject({ ok: true, key: 'avoid-cars||', kind: 'ACTION', wasMarked: false })
   })
 
-  it('raiz que já está no Plano da casa: nada é criado, a revisão grava (E24)', async () => {
+  it('raiz que já está no Plano da casa: só a revisão, sem linha nova (E24)', async () => {
     casa('Admin', [{ resourceKey: 'remedios-reserva' }])
     const admin = fakeAdmin({ 'checklists:select': row(), 'legacy_plan_reviews:select': [] })
     const r = await reviewLegacy(admin as never, PAULO, 'l1', { action: 'bring', kind: 'ITEM', root: 'remedios-reserva' })
     expect(r).toMatchObject({ ok: true, existed: true, wasMarked: false })
-    expect(admin.calls.some(c => c.table === 'requirements')).toBe(false)
-    expect(admin.calls.find(c => c.table === 'legacy_plan_reviews' && c.op === 'insert')?.payload).toMatchObject({ plan_key: 'remedios-reserva||' })
+    expect(admin.calls.find(c => c.op === 'rpc')?.payload).toMatchObject({ p_plan_key: 'remedios-reserva||', p_requirement: null })
   })
 
   it('já revisada → 409, sem escrever (E25, CA 20)', async () => {
@@ -145,18 +170,17 @@ describe('reviewLegacy', () => {
     expect(admin.calls.some(c => c.op !== 'select')).toBe(false)
   })
 
-  it('dois toques ao mesmo tempo: a chave primária barra o segundo → 409, sem segunda linha (E25)', async () => {
+  it('dois toques ao mesmo tempo: a chave primária barra o segundo → 409 (E25)', async () => {
     casa('Admin')
-    const admin = fakeAdmin({ 'checklists:select': row(), 'legacy_plan_reviews:select': [] }, { 'legacy_plan_reviews:insert': { code: '23505', message: 'duplicate' } })
+    const admin = fakeAdmin({ 'checklists:select': row(), 'legacy_plan_reviews:select': [] }, { 'rpc:bring_legacy_plan_row': { code: '23505', message: 'duplicate' } })
     expect(await reviewLegacy(admin as never, PAULO, 'l1', { action: 'bring', kind: 'ACTION' })).toMatchObject({ ok: false, status: 409 })
-    expect(admin.calls.some(c => c.table === 'requirements')).toBe(false)
   })
 
-  it('linha do Plano falha: a revisão é desfeita, para poder tentar de novo', async () => {
+  it('falha na transação: erro sobe, nada é compensado à mão (a transação desfaz tudo)', async () => {
     casa('Admin')
-    const admin = fakeAdmin({ 'checklists:select': row(), 'legacy_plan_reviews:select': [] }, { 'requirements:insert': { message: 'boom' } })
+    const admin = fakeAdmin({ 'checklists:select': row(), 'legacy_plan_reviews:select': [] }, { 'rpc:bring_legacy_plan_row': { message: 'boom' } })
     await expect(reviewLegacy(admin as never, PAULO, 'l1', { action: 'bring', kind: 'ACTION' })).rejects.toThrow('boom')
-    expect(admin.calls.find(c => c.table === 'legacy_plan_reviews' && c.op === 'delete')?.filters).toContainEqual(['eq:checklist_id', 'l1'])
+    expect(admin.calls.some(c => c.op === 'delete')).toBe(false)
   })
 
   it('trazer sem tipo → 422, nada gravado', async () => {

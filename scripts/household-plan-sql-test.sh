@@ -16,7 +16,7 @@ recusa() { if $P -c "$2" >/dev/null 2>&1; then fail "$1"; else ok "$1"; fi; }
 igual()  { local v; v=$($P -c "$2" 2>&1); if [ "$v" = "$3" ]; then ok "$1"; else fail "$1 (veio: $v, esperado: $3)"; fi; }
 
 set -e
-$P -c "do \$\$ begin create role anon; exception when duplicate_object then null; end \$\$; do \$\$ begin create role authenticated; exception when duplicate_object then null; end \$\$;"
+$P -c "do \$\$ begin create role anon; exception when duplicate_object then null; end \$\$; do \$\$ begin create role authenticated; exception when duplicate_object then null; end \$\$; do \$\$ begin create role service_role; exception when duplicate_object then null; end \$\$;"
 $P -c "create schema if not exists auth; create or replace function auth.uid() returns uuid language sql as 'select null::uuid';"
 $P -c "create table if not exists profiles(id uuid primary key); create table if not exists circles(id uuid primary key); create table if not exists scenarios(id uuid primary key);
 insert into profiles values ('00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000002'),('00000000-0000-0000-0000-000000000003') on conflict do nothing;
@@ -76,7 +76,18 @@ recusa "revisão: trazida sem chave recusada" "insert into legacy_plan_reviews(c
 recusa "revisão: descartada com chave recusada" "insert into legacy_plan_reviews(checklist_id,profile_id,decision,plan_key,decided_by) values ('$L2','$A','discarded','x','$A')"
 recusa "revisão: decisão fora da lista recusada" "insert into legacy_plan_reviews(checklist_id,profile_id,decision,decided_by) values ('$L2','$A','talvez','$A')"
 roda   "revisão: descartada sem chave aceita" "insert into legacy_plan_reviews(checklist_id,profile_id,decision,decided_by) values ('$L2','$A','discarded','$A')"
-igual  "revisão: checklists não muda" "select count(*) from checklists" "2"
+L3=40000000-0000-0000-0000-000000000003
+L4=40000000-0000-0000-0000-000000000004
+$P -c "insert into checklists values ('$L3','$A','pomada'),('$L4','$A','tanque') on conflict do nothing" >/dev/null
+roda   "trazer: revisão e linha do Plano juntas" "select public.bring_legacy_plan_row('$L3','$A','kit-medico||','{\"resource_key\":\"kit-medico\",\"label\":\"Pomada\",\"kind\":\"ITEM\",\"quantity\":1,\"unit\":\"un\",\"tier\":\"ESSENTIAL\",\"provenance\":\"EDU\"}'::jsonb)"
+igual  "trazer: linha needed criada" "select status||'/'||kind from requirements where resource_key='kit-medico'" "needed/ITEM"
+recusa "trazer: segundo toque barrado pela PK" "select public.bring_legacy_plan_row('$L3','$A','kit-medico||',null)"
+recusa "trazer: linha do Plano inválida falha tudo" "select public.bring_legacy_plan_row('$L4','$A','x||','{\"resource_key\":\"x\",\"label\":\"Tanque\",\"kind\":\"COISA\",\"provenance\":\"EDU\"}'::jsonb)"
+igual  "trazer: e a revisão não ficou (transação)" "select count(*) from legacy_plan_reviews where checklist_id='$L4'" "0"
+roda   "trazer: chave já no Plano grava só a revisão (E24)" "select public.bring_legacy_plan_row('$L4','$A','kit-medico||',null)"
+igual  "trazer: nenhuma linha a mais" "select count(*) from requirements where resource_key='kit-medico'" "1"
+igual  "trazer: authenticated não executa" "select has_function_privilege('authenticated','public.bring_legacy_plan_row(uuid,uuid,text,jsonb)','execute')" "f"
+igual  "revisão: checklists não muda" "select count(*) from checklists" "4"
 igual  "revisão: RLS ligado" "select relrowsecurity from pg_class where relname='legacy_plan_reviews'" "t"
 igual  "revisão: sem policy" "select count(*) from pg_policies where tablename='legacy_plan_reviews'" "0"
 igual  "revisão: authenticated sem privilégio" "select has_table_privilege('authenticated','legacy_plan_reviews','select')" "f"

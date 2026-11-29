@@ -246,7 +246,7 @@ ou nada) e `release_stock_lock(uuid)`, `SECURITY DEFINER` executáveis só por
 | plan_key | text | chave do Plano (`raiz\|kit\|cenário`) criada ou já existente (E24); obrigatória se `brought`, nula se `discarded` (CHECK) |
 | decided_by · decided_at | uuid · timestamptz | quem e quando |
 
-`checklists` nunca é alterada pela revisão (regra 9). RLS ligada **sem política**: só o service role, depois de a rota conferir que quem pede é o Admin da casa (ou a conta que mora sozinha).
+Trazer grava a revisão e a linha do Plano juntas pela função `bring_legacy_plan_row(uuid, uuid, text, jsonb)` (uma transação; `EXECUTE` só para `service_role`). `checklists` nunca é alterada pela revisão (regra 9). RLS ligada **sem política**: só o service role, depois de a rota conferir que quem pede é o Admin da casa (ou a conta que mora sozinha).
 
 ### scenarios
 | Column | Type | Notes |
