@@ -2,7 +2,7 @@
 
 ## Operational handoff 2026-11-29 — HPLAN-T02 (migração do Plano da casa)
 
-`20261129000000_household_plan.sql`: `requirements.kind` (`ITEM`/`ACTION`, padrão `ITEM`) e `household_departure_items` (retrato da saída de morador, só service role). Aditiva e idempotente; `npm run test:plan-sql` 15/15 em Postgres 16. Nenhum código lê as colunas novas ainda. Próximo: HPLAN-T03 — script de classificação ITEM/AÇÃO a seco, lista para o dono revisar antes do `--apply`.
+`20261129000000_household_plan.sql`: `requirements.kind` (`ITEM`/`ACTION`, padrão `ITEM`) e `household_departure_items` (retrato da saída de morador, só service role). Aditiva e idempotente; `npm run test:plan-sql` 21/21 em Postgres 16. Nenhum código lê as colunas novas ainda. Próximo: HPLAN-T03 — script de classificação ITEM/AÇÃO a seco, lista para o dono revisar antes do `--apply`.
 
 ## Operational handoff 2026-11-28 — HOUSEHOLD-PLAN-001 Ready + HPLAN-T01
 

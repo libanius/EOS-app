@@ -230,7 +230,7 @@ ou nada) e `release_stock_lock(uuid)`, `SECURITY DEFINER` executáveis só por
 | holding_id | uuid | FK → holdings.id; apagar o item apaga o retrato |
 | label · quantity · unit | text · numeric (≥ 0) · text | **retrato** no momento da saída: o Admin não lê mais as linhas de quem saiu |
 | decision | text | `pending` · `stays` (passa para a conta do Admin que decidiu, D-P5) · `goes` (vai com a pessoa) |
-| decided_by · decided_at | uuid · timestamptz | obrigatórios quando decidido; nulos quando `pending` |
+| decided_by · decided_at | uuid · timestamptz | obrigatórios na decisão (`decided_at` por CHECK; `decided_by` por gatilho, porque é `ON DELETE SET NULL` e a exclusão da conta não pode travar); nulos quando `pending` |
 | created_at | timestamptz | |
 
 Único `(departed_id, holding_id)`. Mochilas pessoais não entram (vão com a pessoa, D-P3). RLS ligada **sem política**: só o service role, depois de a rota conferir que quem pede é Admin do círculo.

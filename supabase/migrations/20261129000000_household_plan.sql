@@ -44,6 +44,27 @@ CREATE TABLE IF NOT EXISTS public.household_departure_items (
   )
 );
 
+-- Quem decidiu é obrigatório NO MOMENTO da decisão (Codex P2, PR #39).
+-- Não é CHECK porque `decided_by` é ON DELETE SET NULL: apagar depois a conta
+-- do Admin não pode travar a exclusão. O gatilho só olha a TRANSIÇÃO
+-- pending → decidido (ou a inserção já decidida).
+CREATE OR REPLACE FUNCTION public.household_departure_items_require_actor()
+RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
+BEGIN
+  IF NEW.decision <> 'pending'
+     AND (TG_OP = 'INSERT' OR OLD.decision = 'pending' OR OLD.decision <> NEW.decision)
+     AND NEW.decided_by IS NULL THEN
+    RAISE EXCEPTION 'household_departure_items: decisão % exige decided_by', NEW.decision
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+
+DROP TRIGGER IF EXISTS household_departure_items_require_actor ON public.household_departure_items;
+CREATE TRIGGER household_departure_items_require_actor
+  BEFORE INSERT OR UPDATE ON public.household_departure_items
+  FOR EACH ROW EXECUTE FUNCTION public.household_departure_items_require_actor();
+
 CREATE INDEX IF NOT EXISTS household_departure_items_pending
   ON public.household_departure_items (circle_id)
   WHERE decision = 'pending';
