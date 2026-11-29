@@ -27,6 +27,13 @@ export type RestingSeverity = 'safe' | 'watch' | 'warning' | 'critical'
  */
 export type HouseState = 'loading' | 'known' | 'unknown'
 
+/**
+ * O plano da casa foi lido? `known` com `checklistPct = null` é plano LIDO e
+ * vazio (nada adotado, E8). `unknown` é plano que não se conseguiu ler — não
+ * vale "seguro". Ausente = `known`.
+ */
+export type PlanState = 'loading' | 'known' | 'unknown'
+
 export type RestingVerdict = {
   severity: RestingSeverity
   /** O que a faixa mostra em destaque: um número, ou uma quantidade de dias. */
@@ -61,10 +68,13 @@ function doClima(riskState: string): RestingSeverity {
  * muda hoje, não amanhã. Abaixo de três, atenção — é o piso que as agências de
  * preparação usam como mínimo doméstico.
  */
-function daCasa(autonomyDays: number | null, checklistPct: number | null): RestingSeverity {
+function daCasa(autonomyDays: number | null, checklistPct: number | null, planState: PlanState): RestingSeverity {
   if (autonomyDays === null) return 'watch'   // não medido não vale "seguro"
   if (autonomyDays < 1) return 'critical'
   if (autonomyDays < 3) return 'warning'
+  // Plano não lido não vale "seguro" (Codex P2, PR #42): só um plano LIDO e
+  // vazio fica de fora.
+  if (planState !== 'known') return 'watch'
   // Plano vazio não é plano atrasado (HOUSEHOLD-PLAN-001 E8): sem nada
   // adotado, ele não rebaixa a casa para "atenção".
   if (checklistPct !== null && checklistPct < 50) return 'watch'
@@ -80,9 +90,11 @@ export function restingVerdict(input: {
   alertCount: number
   pt: boolean
   houseState?: HouseState
+  planState?: PlanState
 }): RestingVerdict {
   const { riskState, score, stateLabel, checklistPct, alertCount, pt } = input
   const houseState = input.houseState ?? 'known'
+  const planState = input.planState ?? 'known'
   // Casa que falhou é "não medida", tenha o número que tiver (E10).
   const autonomyDays = houseState === 'unknown' ? null : input.autonomyDays
 
@@ -106,7 +118,7 @@ export function restingVerdict(input: {
     }
   }
 
-  const casa = houseState === 'loading' ? 'safe' : daCasa(autonomyDays, checklistPct)
+  const casa = houseState === 'loading' ? 'safe' : daCasa(autonomyDays, checklistPct, planState)
 
   // Empate vai para a CASA, de propósito: o clima já tem uma aba inteira, e a
   // casa é a única coisa que só esta tela conta.
@@ -144,7 +156,9 @@ export function restingVerdict(input: {
           ? (pt ? ' dias · reabasteça hoje' : ' days · restock today')
           : autonomyDays < 3
             ? (pt ? ' dias · abaixo do mínimo' : ' days · below the minimum')
-            : checklistPct === null
+            : planState !== 'known'
+              ? (pt ? ' dias · plano não medido' : ' days · plan not measured')
+              : checklistPct === null
               ? (pt ? ' dias · nenhum plano adotado' : ' days · no plan adopted')
               : (pt ? ` dias · plano ${checklistPct}% feito` : ` days · plan ${checklistPct}% done`),
       source: 'household',

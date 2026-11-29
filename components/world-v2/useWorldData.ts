@@ -95,6 +95,8 @@ export type WorldData = {
    * todas as contas. `null` = nada adotado ou plano não lido (E8) — nunca 0%.
    */
   checklistPct: number | null
+  /** O plano da casa foi lido? `null` em `checklistPct` só significa "vazio" com `known`. */
+  planState: 'loading' | 'known' | 'unknown'
   online: boolean
   waterDays: number
   foodDays: number
@@ -134,6 +136,7 @@ export function useWorldData(): WorldData {
     known: false,
   })
   const [checklistPct, setChecklistPct] = useState<number | null>(null)
+  const [planState, setPlanState] = useState<'loading' | 'known' | 'unknown'>('loading')
   const [online, setOnline] = useState(true)
 
   /** A despensa da CASA inteira, quando o servidor consegue somá-la. */
@@ -206,9 +209,16 @@ export function useWorldData(): WorldData {
      * `/api/plan` junta as contas confirmadas e deriva "feito" do Estoque.
      * Falha de leitura mantém o último número bom; `known: false` vira null.
      */
-    if (plano?.ok) {
-      const data = (await plano.json().catch(() => null)) as { known?: boolean; pct?: number | null } | null
-      if (data) setChecklistPct(data.known && typeof data.pct === 'number' ? data.pct : null)
+    const lido = plano?.ok
+      ? ((await plano.json().catch(() => null)) as { known?: boolean; pct?: number | null } | null)
+      : null
+    if (lido?.known) {
+      setChecklistPct(typeof lido.pct === 'number' ? lido.pct : null)
+      setPlanState('known')
+    } else {
+      // Falha (rede, 5xx, `known:false`): o último número bom fica; sem
+      // nenhum antes, o plano é "não medido" — nunca "vazio" (Codex P2, PR #42).
+      setPlanState(prev => (prev === 'known' ? 'known' : 'unknown'))
     }
   }, [])
 
@@ -286,6 +296,7 @@ export function useWorldData(): WorldData {
     people: household.people,
     household,
     checklistPct,
+    planState,
     online,
     waterDays,
     foodDays,

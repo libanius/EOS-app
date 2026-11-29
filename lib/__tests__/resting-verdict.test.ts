@@ -209,6 +209,15 @@ describe('plano da casa sem nada adotado (HPLAN-T05)', () => {
     expect(v.severity).toBe('warning')
     expect(v.line).not.toMatch(/%/)
   })
+  it('plano NÃO LIDO não vale seguro, mesmo com 4 dias (Codex P2, PR #42)', () => {
+    const v = restingVerdict({ ...base, autonomyDays: 4, checklistPct: null, planState: 'unknown' })
+    expect(v.source).toBe('household')
+    expect(v.severity).toBe('watch')
+    expect(v.line).toMatch(/plano não medido/)
+  })
+  it('plano LIDO e vazio é o único que fica de fora', () => {
+    expect(restingVerdict({ ...base, autonomyDays: 4, checklistPct: null, planState: 'known' }).source).toBe('weather')
+  })
   it('a casa do dono em 2026-11-28: 4 dias e plano 50% — mesma faixa para as três contas', () => {
     const faixas = ['Paulo', 'Daniela', 'Paola'].map(() => restingVerdict({ ...base, autonomyDays: 4, checklistPct: 50 }))
     expect(new Set(faixas.map(f => `${f.source}|${f.lead}|${f.line}`)).size).toBe(1)

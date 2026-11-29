@@ -607,6 +607,7 @@ export default function WorldV2() {
     stateLabel,
     autonomyDays: data?.autonomyDays ?? null,
     houseState: data?.houseState ?? 'loading',
+    planState: data?.planState ?? 'loading',
     checklistPct: data?.checklistPct ?? null,
     alertCount,
     pt: language === 'pt',
