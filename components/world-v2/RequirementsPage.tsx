@@ -38,6 +38,7 @@ import { countsInProgress, statusFromLegacy, type AcquisitionStatus } from '@/li
 import { coveringItems } from '@/lib/inventory'
 import type { ApiHouse } from '@/lib/stock-view'
 import PreparednessNav from './PreparednessNav'
+import LegacyReview from './LegacyReview'
 import { ChecklistEditDialog, ConfirmDialog, type ChecklistItem, type ChecklistTier } from './ChecklistDialogs'
 
 const TIERS: ChecklistTier[] = ['ESSENTIAL', 'MODERATE', 'EXCELLENT']
@@ -264,6 +265,9 @@ export default function RequirementsPage() {
 
         {/* Mesma ordem da Visão: título, depois seções (D-164). */}
         <PreparednessNav />
+
+        {/* HPLAN-T08: só o Admin vê, e só enquanto houver linha antiga a revisar. */}
+        <LegacyReview pt={pt} onChanged={() => { void load() }} />
 
         {/*
           Filtro por kit. Só aparece quando há mais de um grupo: um filtro com

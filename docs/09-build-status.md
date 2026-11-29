@@ -1,5 +1,9 @@
 # 09 — Build Status
 
+## Operational handoff 2026-11-29 — HPLAN-T08 (revisar plano antigo)
+
+O Admin vê "Revisar plano antigo · N" em Preparação › O que falta quando há linhas de `checklists` dele fora do Plano da casa. Cada linha: trazer (Item com raiz, ou Ação) ou descartar; a decisão fica em `legacy_plan_reviews` e não volta. **A migração `20261129010000_legacy_plan_reviews.sql` precisa ser aplicada em produção antes do deploy** — sem ela a entrada não aparece (a rota responde 500 e a tela some com a seção). Próximo: HPLAN-T09 (conferência nas três contas).
+
 ## Operational handoff 2026-11-29 — HPLAN-T07 (saída de morador)
 
 Quem sai da casa (por "sair", saindo do círculo ou removido pelo Admin) tem os itens da Casa retratados em `household_departure_items` antes da saída. O Admin vê o cartão na Família e decide item a item; "fica" move o item para a conta dele com as duas contas travadas e recalculadas. Próximo: HPLAN-T08 (revisar plano antigo).

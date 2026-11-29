@@ -1,5 +1,5 @@
 # SPEC — HOUSEHOLD-PLAN-001: O Plano é da casa
-Version: 1.3 | Status: **Ready** (aprovado pelo dono em 2026-11-28, D-243; v1.1 aprovada em 2026-11-29: ligação pela raiz, §3.3a, D-P7; v1.2: §11 — `/api/checklist` muda junto com as escritas; v1.3: §4.3a — onde cada escrita grava, achados da HPLAN-T06; v1.4: §3.8a e §4.7 — como a revisão do plano antigo grava, achados da HPLAN-T08, **Draft até o dono aprovar**) | Author: Paulo Neto
+Version: 1.3 | Status: **Ready** (aprovado pelo dono em 2026-11-28, D-243; v1.1 aprovada em 2026-11-29: ligação pela raiz, §3.3a, D-P7; v1.2: §11 — `/api/checklist` muda junto com as escritas; v1.3: §4.3a — onde cada escrita grava, achados da HPLAN-T06; v1.4 aprovada em 2026-11-29: §3.8a e §4.7 — como a revisão do plano antigo grava, achados da HPLAN-T08, D-P8) | Author: Paulo Neto
 Depende de: INVENTORY-001 (estoque único), SIGNAL-002 (Ready), docs/12 (Círculos), docs/37 §15–§19 e §28
 
 > Regra 3: os edge cases estão aqui (§7) e não devem ser descobertos no código.
@@ -396,7 +396,7 @@ ALTER TABLE legacy_plan_reviews ENABLE ROW LEVEL SECURITY;
 | D-P4 | AÇÕES entram na porcentagem da faixa? | **Sim, só na porcentagem.** AÇÃO não é item do Estoque. |
 | D-P5 | Item que "fica com a casa" vai para a conta de quem? | **Do Admin** que decidiu. |
 | D-P6 | O plano antigo (13 itens) volta como? | **Revisão um a um**, na tela "Revisar plano antigo". |
-| D-P8 | (v1.4, a aprovar) Como a revisão do plano antigo grava? | Tabela própria `legacy_plan_reviews`; trazer pede Item/Ação e raiz, sem pré-marcar; linha marcada no antigo pergunta "Ainda tem?"/"Já foi feita?". |
+| D-P8 | (v1.4, aprovada em 2026-11-29) Como a revisão do plano antigo grava? | Tabela própria `legacy_plan_reviews`; trazer pede Item/Ação e raiz, sem pré-marcar; linha marcada no antigo pergunta "Ainda tem?"/"Já foi feita?". |
 | D-P7 | Como um item de nome livre se liga ao Estoque? (2026-11-29) | Pela **raiz**. Hoje, a raiz do catálogo; depois, o curador por LLM do STOCK-ROOT-001 (com código de barras). As 2 linhas do Paulo foram ligadas à mão: Loratadine → `remedios-reserva`, baterias → `pilhas`, ambas ITEM. |
 
 Todas as perguntas respondidas. Spec aprovado como **Ready** pelo dono em 2026-11-28 (D-243).

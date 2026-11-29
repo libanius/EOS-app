@@ -60,6 +60,27 @@ igual  "authenticated sem privilégio" "select has_table_privilege('authenticate
 roda   "apagar o item" "delete from holdings where id='$H'"
 igual  "item apagado leva o retrato junto" "select count(*) from household_departure_items" "0"
 
+# ── HPLAN-T08: revisão do plano antigo (§4.7) ────────────────────────────
+L1=40000000-0000-0000-0000-000000000001
+L2=40000000-0000-0000-0000-000000000002
+set -e
+$P -c "create table if not exists checklists(id uuid primary key, profile_id uuid, canonical_key text);
+insert into checklists values ('$L1','$A','fio-polipropileno'),('$L2','$A','avoid-cars') on conflict do nothing"
+$P -f supabase/migrations/20261129010000_legacy_plan_reviews.sql
+$P -f supabase/migrations/20261129010000_legacy_plan_reviews.sql
+set +e
+ok "revisão: idempotente (duas execuções sem erro)"
+roda   "revisão: trazida com chave" "insert into legacy_plan_reviews(checklist_id,profile_id,decision,plan_key,decided_by) values ('$L1','$A','brought','custom:fio-polipropileno||','$A')"
+recusa "revisão: a mesma linha não é revisada duas vezes" "insert into legacy_plan_reviews(checklist_id,profile_id,decision,decided_by) values ('$L1','$A','discarded','$A')"
+recusa "revisão: trazida sem chave recusada" "insert into legacy_plan_reviews(checklist_id,profile_id,decision,decided_by) values ('$L2','$A','brought','$A')"
+recusa "revisão: descartada com chave recusada" "insert into legacy_plan_reviews(checklist_id,profile_id,decision,plan_key,decided_by) values ('$L2','$A','discarded','x','$A')"
+recusa "revisão: decisão fora da lista recusada" "insert into legacy_plan_reviews(checklist_id,profile_id,decision,decided_by) values ('$L2','$A','talvez','$A')"
+roda   "revisão: descartada sem chave aceita" "insert into legacy_plan_reviews(checklist_id,profile_id,decision,decided_by) values ('$L2','$A','discarded','$A')"
+igual  "revisão: checklists não muda" "select count(*) from checklists" "2"
+igual  "revisão: RLS ligado" "select relrowsecurity from pg_class where relname='legacy_plan_reviews'" "t"
+igual  "revisão: sem policy" "select count(*) from pg_policies where tablename='legacy_plan_reviews'" "0"
+igual  "revisão: authenticated sem privilégio" "select has_table_privilege('authenticated','legacy_plan_reviews','select')" "f"
+
 echo
 if [ "$falhas" -gt 0 ]; then echo "$falhas checagem(ns) falharam"; exit 1; fi
 echo "todas as checagens passaram"
