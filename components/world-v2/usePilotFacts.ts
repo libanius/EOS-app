@@ -46,7 +46,8 @@ export type PilotFacts = {
     has_medical_kit: boolean
     has_communication_device: boolean
   } | null
-  checklistPct: number
+  /** Plano DA CASA (`/api/plan`, HPLAN-T06). `null` = nada adotado ou não lido. */
+  checklistPct: number | null
   waterDays: number
   foodDays: number
   powerDays: number
@@ -62,7 +63,7 @@ export const FATOS_VAZIOS: Omit<PilotFacts, 'refresh'> = {
   // WAIT, nunca em GO — nunca uma tranquilização inventada.
   household: { people: 1, hasInfants: false, hasMedicalConditions: false, mobilityImpaired: 0, known: false },
   inventory: null,
-  checklistPct: 0,
+  checklistPct: null,
   waterDays: 0,
   foodDays: 0,
   powerDays: 0,
@@ -96,12 +97,12 @@ export function usePilotFacts(enabled: boolean): Omit<PilotFacts, 'refresh'> & {
   const refresh = useCallback(async () => {
     const [lar, chk] = await Promise.all([
       fetch('/api/household').then(r => (r.ok ? r.json() : null)).catch(() => null),
-      fetch('/api/checklist').then(r => (r.ok ? r.json() : null)).catch(() => null),
+      fetch('/api/plan').then(r => (r.ok ? r.json() : null)).catch(() => null),
     ])
 
     const casa = lar as CasaDaApi | null
-    const itens: Array<{ acquired: boolean }> = chk?.items ?? []
-    const checklistPct = itens.length ? Math.round((itens.filter(i => i.acquired).length / itens.length) * 100) : 0
+    // O plano da CASA, o mesmo número da faixa do World (HPLAN-T06).
+    const checklistPct: number | null = chk?.known && typeof chk.pct === 'number' ? chk.pct : null
 
     if (!casa?.known || casa.size <= 0) {
       // Sem a casa, o honesto é dizer que não sabe — e NÃO cair num palpite de

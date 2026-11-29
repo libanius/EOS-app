@@ -65,7 +65,8 @@ type Body = {
     foodDays: number
     powerDays: number
     fuelDays: number
-    checklistPct: number
+    /** Plano DA CASA (HPLAN-T06). `null` = nada adotado ou não lido. */
+    checklistPct: number | null
     people: number
     hasInfants: boolean
     hasMedicalConditions: boolean
@@ -806,8 +807,8 @@ export async function POST(request: NextRequest) {
       ? 'Reservas: NÃO SABEMOS. A composição da casa não pôde ser confirmada agora — não afirme autonomia, nem em dias nem como "zero". Peça para completar o cadastro da casa.'
       : 'Reserves: UNKNOWN. Household composition could not be confirmed right now — do not state autonomy, neither in days nor as "zero". Ask them to complete the household record.')
     : (pt
-      ? `Autonomia ${d(dias.autonomy)} dias (água ${d(dias.water)}d, comida ${d(dias.food)}d, energia ${d(dias.power)}d, combustível ${d(dias.fuel)}d). Checklist ${context.checklistPct}%.`
-      : `Autonomy ${d(dias.autonomy)} days (water ${d(dias.water)}d, food ${d(dias.food)}d, power ${d(dias.power)}d, fuel ${d(dias.fuel)}d). Checklist ${context.checklistPct}%.`)
+      ? `Autonomia ${d(dias.autonomy)} dias (água ${d(dias.water)}d, comida ${d(dias.food)}d, energia ${d(dias.power)}d, combustível ${d(dias.fuel)}d). Plano da casa: ${context.checklistPct === null ? 'nada adotado' : `${context.checklistPct}%`}.`
+      : `Autonomy ${d(dias.autonomy)} days (water ${d(dias.water)}d, food ${d(dias.food)}d, power ${d(dias.power)}d, fuel ${d(dias.fuel)}d). Household plan: ${context.checklistPct === null ? 'nothing adopted' : `${context.checklistPct}%`}.`)
 
   /*
    * INVENTORY-001 §3.6 (INV-T05): o estoque item a item — onde está, de quem é,

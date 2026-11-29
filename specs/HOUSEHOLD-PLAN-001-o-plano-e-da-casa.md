@@ -1,5 +1,5 @@
 # SPEC — HOUSEHOLD-PLAN-001: O Plano é da casa
-Version: 1.2 | Status: **Ready** (aprovado pelo dono em 2026-11-28, D-243; v1.1 aprovada em 2026-11-29: ligação pela raiz, §3.3a, D-P7; v1.2: §11 — `/api/checklist` muda junto com as escritas) | Author: Paulo Neto
+Version: 1.3 | Status: **Ready** (aprovado pelo dono em 2026-11-28, D-243; v1.1 aprovada em 2026-11-29: ligação pela raiz, §3.3a, D-P7; v1.2: §11 — `/api/checklist` muda junto com as escritas; v1.3: §4.3a — onde cada escrita grava, achados da HPLAN-T06) | Author: Paulo Neto
 Depende de: INVENTORY-001 (estoque único), SIGNAL-002 (Ready), docs/12 (Círculos), docs/37 §15–§19 e §28
 
 > Regra 3: os edge cases estão aqui (§7) e não devem ser descobertos no código.
@@ -227,6 +227,15 @@ Autenticado. Service role **só** depois de montar a casa por `getHousehold` (me
 Respostas: 200 com o novo estado do item; 401 sem login; 403 papel sem permissão; 404 chave fora do Plano da casa; 422 tipo errado; 503 casa não lida.
 
 A escrita grava sempre na linha **da conta de quem age** (cria se não existir), nunca na linha de outra conta, como o SIGNAL-002 §5.3. A leitura junta.
+
+### 4.3a Onde cada escrita grava (v1.3, achados da HPLAN-T06)
+
+- **Estado e edição** gravam na linha **de quem age** (cria se não existir, copiando o item da casa). Como a casa lê a linha mais recente, a última palavra aparece com o nome certo ("marcado por Paola").
+- **Apagar** tira o item do Plano da casa: apaga a linha de **todas** as contas (só Admin/Editor). Apagar só a própria linha deixaria o item vivo pela linha de outra conta. É o mesmo princípio do D-I5 (a casa toda edita o estoque).
+- **Editar o nome não muda a raiz** (`resource_key`). Antes, renomear recalculava a chave pelo nome e desligava o item do Estoque (D-244).
+- **"Tenho" de ITEM** cria o item no Estoque (1 unidade sem quantidade informada), com a casa inteira travada, como o "Tenho" do Sinal. "Ainda não tenho" com item na casa responde 409 com os itens — remover do estoque é sempre explícito.
+- **Viewer que salva ou gera checklist** (save-items, generate) cria só **propostas**, e só de itens que o Plano da casa ainda não tem: a linha dele, sendo a mais recente, rebaixaria um item adotado.
+- **Rotas legadas:** o `id` de `/api/checklist` passa a ser a chave do item no Plano (codificada); uuid de linha antigo, de resposta em cache, continua aceito se a linha for da casa.
 
 ### 4.4 `/api/checklist` continua
 

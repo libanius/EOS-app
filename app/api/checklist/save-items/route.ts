@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { canonicalKey, type ChecklistTier } from '@/lib/checklist'
 import { syncRequirements } from '@/lib/requirements-sync'
+import { newRowStatusFor, onlyNewForViewer } from '@/lib/household-plan-server'
 
 interface SaveBody {
   kitType: string
@@ -23,7 +24,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'kitType and items required' }, { status: 400 })
   }
 
-  const rows = body.items
+  // HPLAN-T06: Viewer propõe; quem adota é Admin/Editor (§3.4).
+  const status = await newRowStatusFor(supabase, user.id)
+  const todas = body.items
     .filter((i) => i.name?.trim())
     .map((i) => ({
       profile_id: user.id,
@@ -34,8 +37,13 @@ export async function POST(req: NextRequest) {
       quantity: i.quantity ?? 1,
       unit: i.unit ?? null,
       acquired: false,
+      status,
     }))
 
+  const rows = status === 'proposed' ? await onlyNewForViewer(user.id, todas) : todas
+
+  // Viewer salvando só o que a casa já tem no Plano: nada a propor, e não é erro.
+  if (rows.length === 0 && todas.length > 0) return NextResponse.json({ ok: true, saved: 0 })
   if (rows.length === 0) {
     return NextResponse.json({ error: 'No valid items' }, { status: 400 })
   }
