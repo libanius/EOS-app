@@ -113,26 +113,35 @@ async function writeMyRow(
   const { data: mine, error: readError } = await q.maybeSingle()
   if (readError) throw new Error(`requirements: ${readError.message}`)
 
-  const now = new Date().toISOString()
-  if (mine?.id) {
-    const { error } = await admin.from('requirements').update({ ...patch, updated_at: now }).eq('id', mine.id).eq('profile_id', userId)
-    if (error) throw new Error(`requirements update: ${error.message}`)
-    return
-  }
-  const { error } = await admin.from('requirements').insert({
-    profile_id: userId,
-    resource_key: r.resourceKey,
+  /*
+   * O item da casa INTEIRO vai para a linha de quem age, e só então o patch.
+   * A casa lê a linha mais recente inteira, sem juntar campos: atualizar só o
+   * campo pedido numa linha velha ressuscitaria o nome, a quantidade ou o
+   * estado antigos dela (Codex P1, PR #43).
+   */
+  const casa = {
     label: r.label,
     kind: r.kind,
     status: r.status,
     quantity: r.quantity ?? 1,
     unit: r.unit,
     tier: r.tier ?? 'ESSENTIAL',
-    kit_id: r.kitId,
-    scenario_id: r.scenarioId,
     location_scope_id: r.locationScopeId,
     provenance: r.provenance,
     provenance_ref: r.provenanceRef ?? null,
+  }
+  const now = new Date().toISOString()
+  if (mine?.id) {
+    const { error } = await admin.from('requirements').update({ ...casa, ...patch, updated_at: now }).eq('id', mine.id).eq('profile_id', userId)
+    if (error) throw new Error(`requirements update: ${error.message}`)
+    return
+  }
+  const { error } = await admin.from('requirements').insert({
+    profile_id: userId,
+    resource_key: r.resourceKey,
+    kit_id: r.kitId,
+    scenario_id: r.scenarioId,
+    ...casa,
     ...patch,
     updated_at: now,
   })
@@ -198,7 +207,16 @@ export async function writePlan(
     // "Tenho" (§3.3, E16): cria no estoque; trava a casa inteira, senão dois
     // toques juntos criavam dois itens (mesma regra do Sinal, PR #20).
     const quantidade = Number.isFinite(body.quantity) && (body.quantity as number) > 0 ? (body.quantity as number) : 1
+    const linhas = await readHouseRows(admin, house.accountIds)
     await withStockWrite(admin, userId, h => h.accountIds, async stock => {
+      /*
+       * Dentro da trava, com o estoque RELIDO: se a casa já cobre o item, não
+       * cria nada. Sem isto, dois "Tenho" juntos (ou um reenvio) criavam dois
+       * itens e inflavam a autonomia (Codex P1, PR #43; mesma regra do Sinal).
+       */
+      const agora = housePlan({ rows: linhas, holdings: houseHoldings(stock), locations: stock.locations, homeRootIds: stock.homeRootIds, names: stock.names, me: userId })
+        .items.find(i => i.key === key)
+      if (agora?.coverage?.state === 'covered') return
       const entry = catalogEntry(item.resourceKey)
       const home = defaultHomeOf(stock, userId) ?? (await ensureDefaultHome(admin, userId))
       const { error } = await admin.from('holdings').insert({

@@ -2,6 +2,8 @@
  * HPLAN-T06 — escritas no Plano da casa (HOUSEHOLD-PLAN-001 §3.4, §4.3).
  * CA 3, 5, 6, 7 e 18; E3, E4, E16, E20.
  */
+let mockHouse: unknown = null
+
 jest.mock('@/lib/inventory-server', () => {
   class StockError extends Error {
     constructor(public status: number, message: string) { super(message) }
@@ -9,7 +11,7 @@ jest.mock('@/lib/inventory-server', () => {
   return {
     StockError,
     loadHouse: jest.fn(),
-    withStockWrite: jest.fn(async (_a: unknown, _u: unknown, _t: unknown, write: (h: unknown) => Promise<void>) => write(globalThis.__house)),
+    withStockWrite: jest.fn(async (_a: unknown, _u: unknown, _t: unknown, write: (h: unknown) => Promise<void>) => write(mockHouse)),
     defaultHomeOf: jest.fn(() => 'casa-me'),
     ensureDefaultHome: jest.fn(),
     serializeHouse: jest.fn((h: { items: unknown[] }) => ({ items: h.items })),
@@ -27,7 +29,6 @@ import { nextStatus, parseEdit, writePlan } from '@/lib/household-plan-write'
 import { opForLegacyStatus, opForToggle, resolvePlanKey, toLegacyId } from '@/lib/plan-legacy'
 import type { PlanRowInput } from '@/lib/household-plan'
 
-declare global { var __house: unknown }
 
 const PAULO = 'paulo', DANI = 'dani', PAOLA = 'paola'
 
@@ -72,7 +73,7 @@ function fakeAdmin(minhaLinha: string | null = null) {
 
 const setup = (role: string | null, rows: PlanRowInput[], items: Array<Record<string, unknown>> = []) => {
   const h = house(items)
-  globalThis.__house = h
+  mockHouse = h
   ;(loadHouse as jest.Mock).mockResolvedValue(h)
   ;(myRole as jest.Mock).mockResolvedValue(role)
   ;(readHouseRows as jest.Mock).mockResolvedValue(rows)
@@ -214,5 +215,27 @@ describe('rotas legadas', () => {
       },
     }
     expect(await resolvePlanKey(admin as never, [PAULO], '6f1c0a00-0000-0000-0000-000000000000')).toBe('pilhas||')
+  })
+})
+
+describe('achados do Codex no PR #43', () => {
+  it('linha velha de quem age recebe o item da casa inteiro antes do patch', async () => {
+    // A casa: Daniela renomeou e adotou por último. Paulo tem uma linha velha.
+    setup('Admin', [
+      row({ resourceKey: 'boletim', kind: 'ACTION', status: 'proposed', label: 'velho', profileId: PAULO, updatedAt: '2026-11-01T00:00:00Z' }),
+      row({ resourceKey: 'boletim', kind: 'ACTION', status: 'needed', label: 'Acompanhar o NHC', quantity: 2, profileId: DANI, updatedAt: '2026-11-20T00:00:00Z' }),
+    ])
+    const admin = fakeAdmin('linha-velha-do-paulo')
+    expect((await writePlan(admin as never, PAULO, KEY('boletim'), 'done')).ok).toBe(true)
+    const up = admin.writes.find(w => w.table === 'requirements' && w.op === 'update')
+    expect(up?.payload).toMatchObject({ label: 'Acompanhar o NHC', quantity: 2, status: 'met' })
+  })
+
+  it('"Tenho" com a casa já coberta não cria segundo item', async () => {
+    const items = [{ id: 'h1', profileId: DANI, locationId: 'casa-me', resourceKey: 'pilhas', label: 'Pilhas', kind: 'DURABLE', quantity: 1, unit: null }]
+    setup('Viewer', [row({ resourceKey: 'pilhas' })], items)
+    const admin = fakeAdmin()
+    expect((await writePlan(admin as never, PAOLA, KEY('pilhas'), 'have')).ok).toBe(true)
+    expect(admin.writes.some(w => w.table === 'holdings')).toBe(false)
   })
 })
