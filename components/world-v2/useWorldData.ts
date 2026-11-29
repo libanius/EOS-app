@@ -90,7 +90,13 @@ export type WorldData = {
   inventory: Inventory | null
   people: number
   household: Household
-  checklistPct: number
+  /**
+   * Porcentagem do Plano DA CASA (HOUSEHOLD-PLAN-001 §3.5): a mesma para
+   * todas as contas. `null` = nada adotado ou plano não lido (E8) — nunca 0%.
+   */
+  checklistPct: number | null
+  /** O plano da casa foi lido? `null` em `checklistPct` só significa "vazio" com `known`. */
+  planState: 'loading' | 'known' | 'unknown'
   online: boolean
   waterDays: number
   foodDays: number
@@ -129,7 +135,8 @@ export function useWorldData(): WorldData {
     mobilityImpaired: 0,
     known: false,
   })
-  const [checklistPct, setChecklistPct] = useState(0)
+  const [checklistPct, setChecklistPct] = useState<number | null>(null)
+  const [planState, setPlanState] = useState<'loading' | 'known' | 'unknown'>('loading')
   const [online, setOnline] = useState(true)
 
   /** A despensa da CASA inteira, quando o servidor consegue somá-la. */
@@ -137,11 +144,11 @@ export function useWorldData(): WorldData {
   const [houseState, setHouseState] = useState<'loading' | 'known' | 'unknown'>('loading')
 
   const refresh = useCallback(async () => {
-    const [lar, inv, family, checklist] = await Promise.all([
+    const [lar, inv, family, plano] = await Promise.all([
       fetch('/api/household').catch(() => null),
       fetch('/api/inventory').catch(() => null),
       fetch('/api/family-members').catch(() => null),
-      fetch('/api/checklist').catch(() => null),
+      fetch('/api/plan').catch(() => null),
     ])
 
     if (inv?.ok) {
@@ -194,14 +201,24 @@ export function useWorldData(): WorldData {
         })
       }
     }
-    if (checklist?.ok) {
-      const data = (await checklist.json().catch(() => null)) as
-        | { items?: Array<{ acquired: boolean }> }
-        | null
-      const items = data?.items
-      if (items?.length) {
-        setChecklistPct(Math.round((items.filter(item => item.acquired).length / items.length) * 100))
-      }
+    /*
+     * O plano da CASA, não o da conta (HPLAN-T05).
+     *
+     * Antes esta tela contava o checklist de quem estava logado: na mesma casa,
+     * o Paulo via 50% (o clima na faixa) e a Daniela 0% (os dias, em amarelo).
+     * `/api/plan` junta as contas confirmadas e deriva "feito" do Estoque.
+     * Falha de leitura mantém o último número bom; `known: false` vira null.
+     */
+    const lido = plano?.ok
+      ? ((await plano.json().catch(() => null)) as { known?: boolean; pct?: number | null } | null)
+      : null
+    if (lido?.known) {
+      setChecklistPct(typeof lido.pct === 'number' ? lido.pct : null)
+      setPlanState('known')
+    } else {
+      // Falha (rede, 5xx, `known:false`): o último número bom fica; sem
+      // nenhum antes, o plano é "não medido" — nunca "vazio" (Codex P2, PR #42).
+      setPlanState(prev => (prev === 'known' ? 'known' : 'unknown'))
     }
   }, [])
 
@@ -279,6 +296,7 @@ export function useWorldData(): WorldData {
     people: household.people,
     household,
     checklistPct,
+    planState,
     online,
     waterDays,
     foodDays,

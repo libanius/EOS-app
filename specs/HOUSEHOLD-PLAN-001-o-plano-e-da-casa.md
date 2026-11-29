@@ -1,5 +1,5 @@
 # SPEC — HOUSEHOLD-PLAN-001: O Plano é da casa
-Version: 1.1 | Status: **Ready** (aprovado pelo dono em 2026-11-28, D-243; v1.1 aprovada em 2026-11-29: ligação pela raiz, §3.3a, D-P7) | Author: Paulo Neto
+Version: 1.2 | Status: **Ready** (aprovado pelo dono em 2026-11-28, D-243; v1.1 aprovada em 2026-11-29: ligação pela raiz, §3.3a, D-P7; v1.2: §11 — `/api/checklist` muda junto com as escritas) | Author: Paulo Neto
 Depende de: INVENTORY-001 (estoque único), SIGNAL-002 (Ready), docs/12 (Círculos), docs/37 §15–§19 e §28
 
 > Regra 3: os edge cases estão aqui (§7) e não devem ser descobertos no código.
@@ -230,6 +230,8 @@ A escrita grava sempre na linha **da conta de quem age** (cria se não existir),
 
 ### 4.4 `/api/checklist` continua
 
+> **v1.2 (HPLAN-T05):** `/api/checklist` passa a servir a casa **na T06, junto com as escritas**. Achado na implementação: as telas que leem `/api/checklist` escrevem pelo `id` da linha (`toggle`, `PATCH`, `DELETE`); servir linhas de outras contas antes de as escritas respeitarem papéis faria o toque da Daniela numa linha do Paulo falhar na RLS. Na T05 só o World lê o Plano da casa, por `GET /api/plan`.
+
 A rota mantém a forma da resposta (telas legadas) e passa a servir o Plano da casa. `kit_type` sintetizado continua.
 
 ### 4.5 Saída
@@ -360,8 +362,8 @@ Todas as perguntas respondidas. Spec aprovado como **Ready** pelo dono em 2026-1
 | HPLAN-T02 | Migração `kind` + `household_departure_items` + docs 06/37/12 |
 | HPLAN-T03 | Script de classificação ITEM/AÇÃO (a seco → revisão do dono → `--apply`) |
 | HPLAN-T04 | Funções puras (§4.6) com testes |
-| HPLAN-T05 | `GET /api/plan` + `/api/checklist` servindo a casa; World lendo o `pct` da casa |
-| HPLAN-T06 | Escritas do Plano com papéis (§4.3) e "Tenho" criando item no Estoque |
+| HPLAN-T05 | `GET /api/plan`; World lendo o `pct` da casa (v1.2: `/api/checklist` e Pilot passam para a T06) |
+| HPLAN-T06 | Escritas do Plano com papéis (§4.3) e "Tenho" criando item no Estoque; `/api/checklist` e o Pilot passam a servir o Plano da casa |
 | HPLAN-T07 | Saída de morador (§3.7, §4.5) |
 | HPLAN-T08 | "Revisar plano antigo" (§3.8) |
 | HPLAN-T09 | Conferência nas três contas da casa do dono; critérios 1–18 |
