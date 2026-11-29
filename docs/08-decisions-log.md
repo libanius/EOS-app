@@ -1,6 +1,16 @@
 # 08 — Decisions Log
 
 
+## D-243 — O Plano é da casa (2026-11-28)
+
+**Contexto**: a mesma casa (três contas confirmadas, 4,0 dias de autonomia) aparecia de dois jeitos no World: o índice de risco numa conta e "4.0 dias" na outra, porque `checklistPct` vem do plano **da conta** e a Daniela não tinha nenhum requisito. O `docs/12` sempre disse que o checklist é do círculo; o código nunca seguiu, e o SIGNAL-002 §10 deixou isso para um spec próprio. No mesmo diagnóstico: logo depois do login a faixa mostrava "0.0 dias · reabasteça hoje" porque `useWorldData` começa com autonomia 0.
+
+**Decisão** (dono): a casa tem dois livros — Plano (o que precisa) e Estoque (o que tem). "Feito" de item físico vem do Estoque; AÇÃO é marcada à mão e conta **só na porcentagem** (D-P4). Adotar é de Admin/Editor; registrar no Estoque é de qualquer morador, inclusive Viewer (D-P1). Conhecimento não é item (D-P2). Quem sai: o Admin decide o que fica, e o que fica vai para a conta do Admin (D-P3, D-P5); mochilas pessoais vão com a pessoa. Plano antigo volta por revisão um a um (D-P6).
+
+**Spec**: `specs/HOUSEHOLD-PLAN-001-o-plano-e-da-casa.md` (Ready).
+
+---
+
 ## D-242 — Self-service diagnostic for a single Apple Web Push PWA (2026-11-23)
 
 **Status:** owner-approved operational diagnostic in EOS Alerts handoff. **Task:** ALERT-T10.

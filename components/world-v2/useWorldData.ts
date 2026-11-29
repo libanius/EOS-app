@@ -96,8 +96,21 @@ export type WorldData = {
   foodDays: number
   powerDays: number
   fuelDays: number
-  /** The binding constraint: the household lasts as long as its scarcest reserve. */
-  autonomyDays: number
+  /**
+   * The binding constraint: the household lasts as long as its scarcest reserve.
+   *
+   * `null` até a CASA responder, e `null` se ela não puder ser lida
+   * (HOUSEHOLD-PLAN-001 §3.5). Nunca o número da conta no lugar do da casa.
+   */
+  autonomyDays: number | null
+  /**
+   * Em que pé está a leitura da casa (HOUSEHOLD-PLAN-001 §3.5, E9–E10).
+   *
+   * `loading` = ainda não respondeu; `known` = respondeu ao menos uma vez;
+   * `unknown` = falhou e nunca respondeu. A faixa usa isso para dizer
+   * "medindo" em vez de "0.0 dias · reabasteça hoje".
+   */
+  houseState: 'loading' | 'known' | 'unknown'
   refresh: () => void
 }
 
@@ -121,6 +134,7 @@ export function useWorldData(): WorldData {
 
   /** A despensa da CASA inteira, quando o servidor consegue somá-la. */
   const [casa, setCasa] = useState<CasaDaApi | null>(null)
+  const [houseState, setHouseState] = useState<'loading' | 'known' | 'unknown'>('loading')
 
   const refresh = useCallback(async () => {
     const [lar, inv, family, checklist] = await Promise.all([
@@ -154,6 +168,14 @@ export function useWorldData(): WorldData {
         })
       }
     }
+
+    /*
+     * Uma falha DEPOIS de a casa ter respondido mantém o último número bom
+     * (a tela é tolerante a rede caída). Uma falha SEM nenhuma resposta antes
+     * vira `unknown` — nunca o inventário da própria conta (HOUSEHOLD-PLAN-001
+     * §3.5): foi esse atalho que mostrou "0.0 dias" para uma casa de 4 dias.
+     */
+    setHouseState(prev => (casaValeu || prev === 'known' ? 'known' : 'unknown'))
 
     // Rede de segurança, e SÓ isso: sem a casa, uma tela em branco seria pior
     // que um número antigo. `known` continua contando a verdade.
@@ -242,7 +264,15 @@ export function useWorldData(): WorldData {
    * sem luz. Energia e combustível continuam logo abaixo, como barras próprias,
    * que é onde a informação é verdadeira.
    */
-  const autonomyDays = somaDaCasa || inventory ? Math.max(0, Math.min(waterDays, foodDays)) : 0
+  /*
+   * Só a CASA dá autonomia (HOUSEHOLD-PLAN-001 §3.5).
+   *
+   * Antes: sem resposta da casa, a autonomia saía do inventário da própria
+   * conta — e, enquanto nada tinha carregado, era 0. A Daniela abriu o app
+   * logo depois do login e leu "0.0 dias · reabasteça hoje" numa casa de 4,0
+   * dias. Não medido não é zero (D-128, D-174).
+   */
+  const autonomyDays = somaDaCasa ? Math.max(0, Math.min(waterDays, foodDays)) : null
 
   return {
     inventory,
@@ -255,6 +285,7 @@ export function useWorldData(): WorldData {
     powerDays,
     fuelDays,
     autonomyDays,
+    houseState,
     refresh: () => void refresh(),
   }
 }

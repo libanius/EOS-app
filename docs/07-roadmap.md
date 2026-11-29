@@ -476,6 +476,23 @@ segunda conta de prontidão.*
 | INV-T05 | Validade e Pilot | ✅ CODE COMPLETE | 2026-11-07 — "Precisa de atenção" ganha `expired` (crítico) e `expiring` (≤ 30 dias, baixo) com até 3 nomes; o Pilot recebe o estoque item a item (`lib/pilot-stock.ts`: nome, marca/modelo, quantidade, lugar, dono, validade; até 40, vencidos primeiro; estoque vazio dito explicitamente); "O que falta" mostra "Coberto por: …" na linha coberta. Spec v1.7 (achados). 9 testes novos (845 no total); "Coberto por" verificado em navegador a 390 px. Sem migração. **Com ela, INVENTORY-001 fica com todas as tarefas de código prontas.** |
 | INV-T06 | ~~Virada~~ | ↪ INCORPORADA | Na INV-T02. |
 
+## O Plano é da casa (HOUSEHOLD-PLAN-001)
+
+> Spec **Ready**: `specs/HOUSEHOLD-PLAN-001-o-plano-e-da-casa.md` (D-243, aprovado pelo dono em 2026-11-28).
+
+| Task | Entrega | Status | Notas |
+|---|---|---|---|
+| HPLAN-T00 | Revisão do spec pelo dono → Ready | ✅ COMPLETE | 2026-11-28 — D-P1 a D-P6. |
+| HPLAN-T01 | Faixa sem falso 0.0 (§3.5, E9–E10, CA 9–10) | ✅ CODE COMPLETE | 2026-11-28 — `useWorldData` devolve `autonomyDays = null` e `houseState` (`loading`/`known`/`unknown`) e deixa de usar o inventário da conta como autonomia; `restingVerdict` ganha `houseState`: carregando com clima calmo = "— · Medindo a casa…" sem cor de alarme, carregando com clima pior = o clima fala, ilegível = "Autonomia não medida". Folha mostra "—" na autonomia. 6 testes novos (888 no total), tipos e lint limpos. CA 9–10 em produção depois do merge, na conta da Daniela logo após o login. |
+| HPLAN-T02 | Migração `kind` + `household_departure_items` + docs 06/37/12 | PENDING | |
+| HPLAN-T03 | Script de classificação ITEM/AÇÃO (a seco → revisão do dono → `--apply`) | PENDING | |
+| HPLAN-T04 | Funções puras (§4.6) com testes | PENDING | |
+| HPLAN-T05 | `GET /api/plan` + `/api/checklist` servindo a casa; World lendo o `pct` da casa | PENDING | |
+| HPLAN-T06 | Escritas do Plano com papéis (§4.3) | PENDING | |
+| HPLAN-T07 | Saída de morador (§3.7, §4.5) | PENDING | |
+| HPLAN-T08 | "Revisar plano antigo" (§3.8) | PENDING | |
+| HPLAN-T09 | Conferência nas três contas da casa do dono; critérios 1–18 | PENDING | |
+
 ## Marcar como tenho (SIGNAL-002)
 
 > Spec **Ready**: `specs/SIGNAL-002-marcar-como-tenho.md` (D-235, decisões do dono em 2026-11-07).

@@ -1,6 +1,8 @@
 # 11 — Product Memory
 
 
+**A faixa do World tem três estados de casa, não dois (28 Nov 2026).** `useWorldData.houseState` = `loading` / `known` / `unknown`. Autonomia só vem de `/api/household`; o inventário da própria conta NÃO é mais rede de segurança para a autonomia (era ele que mostrava "0.0 dias" para uma casa de 4 dias). As barras de água/comida da folha ainda caem para o inventário da conta quando a casa não responde — dívida conhecida, fora do escopo do HPLAN-T01. E o `checklistPct` da faixa continua sendo da CONTA até o HPLAN-T05: duas contas da mesma casa podem ver lados diferentes da faixa até lá. HOUSEHOLD-PLAN-001, D-243.
+
 **Apple PWA ownership cannot be inferred from registration time (23 Nov 2026).** The 17:53 UTC Apple subscription aligns with owner enabling push, but must not be selected manually as “the iPhone” based on time. ALERT-T10 gets the endpoint via navigator.serviceWorker registration.pushManager.getSubscription() IN the installed PWA and checks user_id+endpoint on the server. A successful Web Push provider HTTP response is not confirmation of iOS display; a 403 must be diagnosed with correlated provider host, not guessed. Never use a SQL procedure to send, and never run sendPush() over every device for a single-phone diagnostic. PWA Web Push and Capacitor native APNs are different transports. D-242.
 
 > Non-obvious facts that don't belong in code comments but must survive across sessions.

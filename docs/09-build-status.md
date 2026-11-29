@@ -1,5 +1,9 @@
 # 09 — Build Status
 
+## Operational handoff 2026-11-28 — HOUSEHOLD-PLAN-001 Ready + HPLAN-T01
+
+Diagnóstico com dados de produção: casa do dono (Paulo Admin, Daniela Editor, Paola Viewer, todos `confirmed` no círculo `406b0066…`) tem 75,71 L e 12 pessoa-dias = **4,0 dias** para as três contas. O "0.0 dias" que a Daniela viu às 13:12 UTC era a faixa antes da casa responder (`useWorldData` começava em 0). A diferença índice × dias entre as contas vem de `checklistPct` por conta (Paulo 1/2 = 50% → seguro → clima; Daniela 0 itens → atenção → casa). Spec `specs/HOUSEHOLD-PLAN-001-o-plano-e-da-casa.md` aprovado Ready (D-243). HPLAN-T01 entregue no PR #38. Próximo: HPLAN-T02 (migração `kind` + `household_departure_items`).
+
 ## Operational handoff 2026-11-27 (fim) — PUSH-403-001 ✅
 
 Push no iPhone funcionando de ponta a ponta: PR #35 (VAPID limpo/conferido) em produção; teste das 12:02 ET apareceu na tela bloqueada. O 201 anterior sem notificação era a **permissão de notificação do EOS negada no iOS**, não o servidor. Projeto duplicado `abre-usa-s-projects/eos-app` apagado pelo dono. PR #36 (recibo de entrega) fechado sem merge por decisão do dono. Este PR migra as 7 rotas/arquivos restantes que liam VAPID cru (incl. `lib/hazards/scan.ts`, alertas reais) para `lib/vapid.ts`. Próximo: confirmar um alerta real ou ping de família chegando no iPhone.

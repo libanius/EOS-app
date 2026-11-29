@@ -21,6 +21,12 @@
 
 export type RestingSeverity = 'safe' | 'watch' | 'warning' | 'critical'
 
+/**
+ * Em que pé está a leitura da casa (HOUSEHOLD-PLAN-001 §3.5).
+ * Ausente = `known`, para quem chama sem saber disso.
+ */
+export type HouseState = 'loading' | 'known' | 'unknown'
+
 export type RestingVerdict = {
   severity: RestingSeverity
   /** O que a faixa mostra em destaque: um número, ou uma quantidade de dias. */
@@ -71,11 +77,34 @@ export function restingVerdict(input: {
   checklistPct: number
   alertCount: number
   pt: boolean
+  houseState?: HouseState
 }): RestingVerdict {
-  const { riskState, score, stateLabel, autonomyDays, checklistPct, alertCount, pt } = input
+  const { riskState, score, stateLabel, checklistPct, alertCount, pt } = input
+  const houseState = input.houseState ?? 'known'
+  // Casa que falhou é "não medida", tenha o número que tiver (E10).
+  const autonomyDays = houseState === 'unknown' ? null : input.autonomyDays
 
   const clima = doClima(riskState)
-  const casa = daCasa(autonomyDays, checklistPct)
+
+  /*
+   * A casa ainda está respondendo (E9).
+   *
+   * Ela não disputa a faixa: o clima, se estiver pior que "seguro", fala —
+   * uma tempestade não espera a casa carregar. Com o clima calmo, a faixa diz
+   * que está medindo, em cor neutra (`safe` não tem cor própria no CSS).
+   * Nunca "0.0 dias · reabasteça hoje", que era o que ela dizia antes.
+   */
+  if (houseState === 'loading' && clima === 'safe') {
+    return {
+      severity: 'safe',
+      lead: '—',
+      line: pt ? ' · Medindo a casa…' : ' · Measuring the household…',
+      source: 'household',
+      href: '/preparedness',
+    }
+  }
+
+  const casa = houseState === 'loading' ? 'safe' : daCasa(autonomyDays, checklistPct)
 
   // Empate vai para a CASA, de propósito: o clima já tem uma aba inteira, e a
   // casa é a única coisa que só esta tela conta.
@@ -86,7 +115,7 @@ export function restingVerdict(input: {
       return {
         severity: 'watch',
         lead: '—',
-        line: pt ? 'Autonomia não medida' : 'Autonomy not measured',
+        line: pt ? ' · Autonomia não medida' : ' · Autonomy not measured',
         source: 'household',
         href: '/preparedness',
       }
