@@ -1,5 +1,9 @@
 # 09 — Build Status
 
+## Operational handoff 2026-11-29 — HPLAN-T03 (classificação ITEM/AÇÃO) + spec v1.1
+
+Spec HOUSEHOLD-PLAN-001 v1.1 (§3.3a, D-244): o ITEM se liga ao Estoque pela **raiz** do catálogo. `lib/plan-kind.ts` + `npm run classify:plan` (a seco por padrão; correções do dono em `scripts/plan-kind-overrides.json`). Simulação contra produção: 4 linhas — 2 nomes livres → AÇÃO, 2 itens do Pilot do Paulo ligados à raiz (`remedios-reserva`, `pilhas`). **Gravada em produção em 2026-11-29** com autorização do dono e conferida (4 linhas, ITEM 2 / AÇÃO 2, nenhum ITEM sem raiz). Próximo: HPLAN-T04 (funções puras do Plano da casa). HPLAN-T10 (Pilot/EDU propõem com raiz) e o futuro STOCK-ROOT-001 (código de barras + curador LLM) estão registrados.
+
 ## Operational handoff 2026-11-29 — HPLAN-T02 (migração do Plano da casa)
 
 `20261129000000_household_plan.sql`: `requirements.kind` (`ITEM`/`ACTION`, padrão `ITEM`) e `household_departure_items` (retrato da saída de morador, só service role). Aditiva e idempotente; `npm run test:plan-sql` 21/21 em Postgres 16. Nenhum código lê as colunas novas ainda. Próximo: HPLAN-T03 — script de classificação ITEM/AÇÃO a seco, lista para o dono revisar antes do `--apply`.

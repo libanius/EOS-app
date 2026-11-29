@@ -1,0 +1,13 @@
+{
+  "_doc": "Correções do dono para HPLAN-T03 (HOUSEHOLD-PLAN-001 v1.1, D-P7). Uma entrada por linha de requirements, revisada pelo dono em 2026-11-29. O resto segue a regra: raiz do catálogo = ITEM, nome livre = AÇÃO.",
+  "af5e120a-6145-4592-8505-da9d739904b0": {
+    "kind": "ITEM",
+    "rootKey": "remedios-reserva",
+    "why": "\"Garantir 7 dias de Loratadine\" (Pilot) é remédio: liga à raiz Remédios de uso contínuo"
+  },
+  "b85e22c7-42de-43ed-b6df-fd5673f40c7a": {
+    "kind": "ITEM",
+    "rootKey": "pilhas",
+    "why": "\"Comprar baterias ou recarregar dispositivos\" (Pilot): liga à raiz Pilhas e baterias"
+  }
+}

@@ -1,5 +1,5 @@
 # SPEC — HOUSEHOLD-PLAN-001: O Plano é da casa
-Version: 1.0 | Status: **Ready** (aprovado pelo dono em 2026-11-28, D-243; decisões em §9) | Author: Paulo Neto
+Version: 1.1 | Status: **Ready** (aprovado pelo dono em 2026-11-28, D-243; v1.1 aprovada em 2026-11-29: ligação pela raiz, §3.3a, D-P7) | Author: Paulo Neto
 Depende de: INVENTORY-001 (estoque único), SIGNAL-002 (Ready), docs/12 (Círculos), docs/37 §15–§19 e §28
 
 > Regra 3: os edge cases estão aqui (§7) e não devem ser descobertos no código.
@@ -94,6 +94,16 @@ Exemplo do dono — usina solar básica:
 - Se o item sai do Estoque (consumido, apagado, levado por quem saiu), o ITEM volta a `needed` sozinho.
 - "Tenho" no Sinal (SIGNAL-002) e "Já tenho" no Plano **criam o item no Estoque** em vez de só mudar o status (docs/11: "quando `met` for derivado, a folha do Sinal passa a criar o holding"). Quem não informa quantidade grava 1 unidade.
 - `not_applicable` continua sendo decisão manual (de Admin/Editor, §3.4) e tira o item do denominador.
+
+### 3.3a A ligação Plano ↔ Estoque é a **raiz** (v1.1, D-P7)
+
+Achado na HPLAN-T03: itens criados pelo Pilot têm nome livre ("Garantir 7 dias de Loratadine"), e o "feito" de um ITEM vem do Estoque pela `resource_key`. Com nome livre, o item **nunca** ficaria coberto, mesmo com o remédio registrado.
+
+- A **raiz** é o nome canônico de "o que a coisa é", sem marca nem tamanho. Hoje é a `key` de `lib/resource-catalog.ts` (`remedios-reserva`, `pilhas`, `comida`…).
+- Todo ITEM do Plano aponta para uma raiz. Um item do Estoque cobre o ITEM quando é da **mesma raiz**.
+- **Até o curador existir:** o Pilot e o EDU propõem ITENS já com a raiz do catálogo (HPLAN-T10). Quando não houver raiz que sirva, quem registra a compra escolhe "isto cobre aquele item do Plano", e a ligação fica gravada.
+- **Depois:** o curador por LLM (STOCK-ROOT-001, com leitura de código de barras) classifica qualquer entrada na raiz — duas marcas de feijão viram "feijão enlatado" — e amplia o catálogo em árvore. Confiança baixa pergunta; raiz nova passa pela curadoria do dono; remédio sempre confirma; a classificação de um código de barras fica guardada para funcionar offline. **Fora deste spec.**
+- As linhas que já existem são ligadas à raiz pela revisão do dono na HPLAN-T03 (`scripts/plan-kind-overrides.json`), nunca por inferência automática.
 
 ### 3.4 Quem pode o quê (decisão do dono, D-P1)
 
@@ -285,6 +295,8 @@ A rota mantém a forma da resposta (telas legadas) e passa a servir o Plano da c
 | E16 | "Tenho" no Sinal para um ITEM | Cria o item no Estoque (1 unidade se não houver quantidade); o Sinal e o Plano mostram coberto. |
 | E17 | Item antigo da `checklists` sem correspondente | Só aparece em "Revisar plano antigo", para Admin. |
 | E18 | Conta sem casa (mora sozinha) | O Plano da casa é o plano dela; tudo igual a hoje. |
+| E22 | ITEM de nome livre do Pilot ("Garantir 7 dias de Loratadine") | Sem raiz, nunca seria coberto. Linhas existentes: ligadas à raiz pelo dono (HPLAN-T03). Novas: o Pilot propõe já com a raiz (HPLAN-T10). |
+| E23 | Compra registrada sem raiz que sirva | Quem registra escolhe qual ITEM do Plano ela cobre; a ligação fica gravada. |
 | E19 | Mesma chave como ITEM numa conta e AÇÃO em outra | Vale o `kind` da linha mais recente; o script de classificação lista o conflito para o dono. |
 
 ---
@@ -322,6 +334,7 @@ A rota mantém a forma da resposta (telas legadas) e passa a servir o Plano da c
 | D-P4 | AÇÕES entram na porcentagem da faixa? | **Sim, só na porcentagem.** AÇÃO não é item do Estoque. |
 | D-P5 | Item que "fica com a casa" vai para a conta de quem? | **Do Admin** que decidiu. |
 | D-P6 | O plano antigo (13 itens) volta como? | **Revisão um a um**, na tela "Revisar plano antigo". |
+| D-P7 | Como um item de nome livre se liga ao Estoque? (2026-11-29) | Pela **raiz**. Hoje, a raiz do catálogo; depois, o curador por LLM do STOCK-ROOT-001 (com código de barras). As 2 linhas do Paulo foram ligadas à mão: Loratadine → `remedios-reserva`, baterias → `pilhas`, ambas ITEM. |
 
 Todas as perguntas respondidas. Spec aprovado como **Ready** pelo dono em 2026-11-28 (D-243).
 
@@ -329,6 +342,7 @@ Todas as perguntas respondidas. Spec aprovado como **Ready** pelo dono em 2026-1
 
 ## 10. Fora do Escopo
 
+- O curador por LLM e a leitura de código de barras (STOCK-ROOT-001): a classificação de qualquer entrada numa raiz, o catálogo em árvore e a curadoria de raízes novas.
 - Registrar conhecimento ou habilidade da casa ("a Daniela sabe purificar água").
 - Notificar a casa quando alguém registra, adota ou sai.
 - Histórico de aquisições na linha do tempo (HOLDING-HISTORY-001).
@@ -351,3 +365,4 @@ Todas as perguntas respondidas. Spec aprovado como **Ready** pelo dono em 2026-1
 | HPLAN-T07 | Saída de morador (§3.7, §4.5) |
 | HPLAN-T08 | "Revisar plano antigo" (§3.8) |
 | HPLAN-T09 | Conferência nas três contas da casa do dono; critérios 1–18 |
+| HPLAN-T10 | Pilot e EDU propõem ITENS com a raiz do catálogo; "isto cobre aquele item" no registro da compra (§3.3a, E22–E23) |
