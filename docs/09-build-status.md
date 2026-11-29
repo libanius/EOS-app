@@ -2,7 +2,7 @@
 
 ## Operational handoff 2026-11-29 — HPLAN-T04 (funções puras do Plano da casa)
 
-`lib/household-plan.ts` + 21 testes: `housePlan`, `derivedStatus`, `canDo`, `departureSnapshot`. As Casas de todas as contas viram filhas de uma raiz virtual para a cobertura enxergar a casa inteira. Nada lê essas funções ainda. Próximo: HPLAN-T05 — `GET /api/plan`, `/api/checklist` servindo o Plano da casa e o World lendo o `pct` da casa (é aqui que as três contas passam a ver a mesma faixa).
+`lib/household-plan.ts` + 24 testes: `housePlan`, `derivedStatus`, `canDo`, `departureSnapshot`. As Casas de todas as contas viram filhas de uma raiz virtual para a cobertura enxergar a casa inteira. Nada lê essas funções ainda. Próximo: HPLAN-T05 — `GET /api/plan`, `/api/checklist` servindo o Plano da casa e o World lendo o `pct` da casa (é aqui que as três contas passam a ver a mesma faixa).
 
 ## Operational handoff 2026-11-29 — HPLAN-T03 (classificação ITEM/AÇÃO) + spec v1.1
 

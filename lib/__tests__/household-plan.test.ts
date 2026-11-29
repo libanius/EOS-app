@@ -93,6 +93,22 @@ describe('"feito" de ITEM vem do Estoque (§3.3)', () => {
     expect(p.itemsDone).toBe(0)
   })
 
+  it('2 de 3 lanternas é parcial, não feito (E5, CA 4 — durável com quantidade)', () => {
+    const p = plan([row({ resourceKey: 'lanterna', quantity: 3 })], [hold('lanterna', 2, 'casa-dani')])
+    expect(p.items[0].coverage).toEqual({ state: 'partial', have: 2, need: 3 })
+    expect(p.items[0].status).toBe('needed')
+  })
+
+  it('3 lanternas em duas Casas somam (1 + 2 = 3)', () => {
+    const p = plan([row({ resourceKey: 'lanterna', quantity: 3 })], [hold('lanterna', 1, 'casa-paulo'), hold('lanterna', 2, 'casa-dani')])
+    expect(p.items[0].status).toBe('met')
+  })
+
+  it('durável pedido 1 continua sendo presença', () => {
+    const p = plan([row({ resourceKey: 'extintor', quantity: 1 })], [hold('extintor', 1)])
+    expect(p.items[0].status).toBe('met')
+  })
+
   it('o que está fora da Casa não cobre (carro)', () => {
     const p = plan([row({ resourceKey: 'lanterna' })], [hold('lanterna', 1, 'carro')])
     expect(p.items[0].status).toBe('needed')
@@ -181,6 +197,7 @@ describe('quem pode o quê (§3.4, CA 5–6, 13)', () => {
 
 describe('retrato da saída (§3.7, E11, CA 11)', () => {
   const locs: HouseLocationInput[] = [
+    { id: 'casa-paulo', parentId: null, name: 'Casa', kind: 'HOME', isDefault: true, profileId: PAULO, holdingId: null },
     { id: 'casa-dani', parentId: null, name: 'Casa', kind: 'HOME', isDefault: true, profileId: DANI, holdingId: null },
     { id: 'despensa', parentId: 'casa-dani', name: 'Despensa', kind: 'CUSTOM', isDefault: false, profileId: DANI, holdingId: null },
     { id: 'mochila-dani', parentId: 'casa-dani', name: 'Mochila', kind: 'CUSTOM', isDefault: false, profileId: DANI, holdingId: 'h-mochila' },
@@ -196,10 +213,11 @@ describe('retrato da saída (§3.7, E11, CA 11)', () => {
     it_('canivete-bolso', 'bolso'),
     it_('kit-carro', 'carro-dani'),
     it_('agua-paulo', 'casa-dani', PAULO),
+    it_('radio-na-casa-do-paulo', 'casa-paulo'),
   ]
 
-  it('só o que estava na Casa dela, fora da mochila', () => {
-    expect(departureSnapshot(items, locs, DANI).map(i => i.id).sort()).toEqual(['agua', 'arroz'])
+  it('o que estava em qualquer Casa da casa, fora da mochila (inclui item dela na Casa do Paulo)', () => {
+    expect(departureSnapshot(items, locs, DANI).map(i => i.id).sort()).toEqual(['agua', 'arroz', 'radio-na-casa-do-paulo'])
   })
 
   it('a mochila, o que está nela (em qualquer nível) e o carro vão com ela', () => {

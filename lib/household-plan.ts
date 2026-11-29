@@ -12,7 +12,8 @@
  */
 
 import type { EosLocation, Holding } from './holdings'
-import { coverRequirement, type CoverageStatus } from './coverage'
+import { locationSubtree } from './holdings'
+import { coverRequirement, resourceIsConsumable, type CoverageStatus } from './coverage'
 import type { RequirementStatus, Provenance } from './requirements'
 import type { PlanKind } from './plan-kind'
 
@@ -132,7 +133,23 @@ export function housePlan(input: {
         CASA,
       )
       coverage = { state: c.status, have: c.have, need: c.need }
-      status = derivedStatus(r.status, c.status)
+      /*
+       * Durável com quantidade: "3 lanternas, uma por pessoa" com 2 em casa é
+       * "2 de 3", não feito (E5, CA 4 — Codex P1, PR #41). `coverRequirement`
+       * trata durável como presença de propósito (docs/37 §15.1: um torniquete
+       * serve qualquer kit), e isso continua valendo para pedido de 1; acima
+       * de 1, o Plano conta as unidades.
+       */
+      const pedido = r.quantity ?? 0
+      if (c.status !== 'not_applicable' && pedido > 1 && !resourceIsConsumable(r.resourceKey, r.unit, holdings)) {
+        const escopo = locationSubtree(locations, r.locationScopeId ?? CASA)
+        const tem = holdings
+          .filter(h => h.resourceKey === r.resourceKey && escopo.has(h.locationId))
+          .reduce((soma, h) => soma + (Number.isFinite(h.quantity) ? Math.max(0, h.quantity) : 0), 0)
+        const state: CoverageStatus = tem >= pedido ? 'covered' : tem > 0 ? 'partial' : 'missing'
+        coverage = { state, have: tem, need: pedido }
+      }
+      status = derivedStatus(r.status, coverage.state)
     }
     items.push({
       key,
@@ -218,7 +235,8 @@ export type DepartureItemInput = {
  *
  * Fica de fora, e vai com a pessoa sem pergunta (D-P3):
  *   - a mochila pessoal (o item que é um lugar) e tudo dentro dela;
- *   - o que está fora da Casa (carro, outro endereço): não era da casa.
+ *   - o que está fora de qualquer Casa da casa (carro, outro endereço).
+ * `locations` são os lugares de todas as contas confirmadas.
  * Itens de outras contas nunca entram.
  */
 export function departureSnapshot(
@@ -243,8 +261,10 @@ export function departureSnapshot(
     return out
   }
 
+  // TODAS as Casas da casa, não só a de quem sai: um item dela guardado na
+  // Casa do Paulo também é decisão do Admin (Codex P2, PR #41).
   const casa = new Set<string>()
-  for (const l of locations) if (l.profileId === departedId && l.isDefault) subarvore(l.id).forEach(id => casa.add(id))
+  for (const l of locations) if (l.isDefault) subarvore(l.id).forEach(id => casa.add(id))
 
   const mochilas = locations.filter(l => l.holdingId)
   const dentroDeMochila = new Set<string>()
