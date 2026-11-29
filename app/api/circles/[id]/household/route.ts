@@ -22,6 +22,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { beginCoverageChange, endCoverageChange, mergeCoverageSnaps, type CoverageSnap } from '@/lib/inventory-server'
 import { logError } from '@/lib/error-log'
+import { recordDeparture } from '@/lib/household-departure'
 
 export const dynamic = 'force-dynamic'
 
@@ -82,6 +83,10 @@ export async function POST(request: Request, { params }: { params: { id: string 
         : { household_status: 'none', household_requested_by: null, household_requested_at: null, household_confirmed_at: null }
 
   // INVENTORY-001 E23: confirmar ou sair muda quem a casa soma e quem cada conta cobre.
+  // HOUSEHOLD-PLAN-001 §3.7: antes de sair, retrata o que a pessoa tinha na
+  // Casa para o Admin decidir. Depois da saída ninguém mais lê as linhas dela.
+  if (acao === 'sair') await recordDeparture(admin, circleId, auth.user.id)
+
   let coverageSnap: CoverageSnap | null = null
   if (acao !== 'pedir') {
     coverageSnap = await beginCoverageChange(auth.user.id)

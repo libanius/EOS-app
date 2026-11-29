@@ -32,6 +32,7 @@ import { formatDistance, walkingMinutes, directionsUrl } from '@/lib/world/navig
 import { PING_PRESETS, type PingPreset } from '@/lib/family-ping'
 import InviteShare from '@/components/InviteShare'
 import { Card, Pill, SectionLabel } from './primitives'
+import { DepartureDecisions } from './DepartureDecisions'
 import { haptic } from './motion'
 import { formatGallons, GALLON_SHORT } from '@/lib/units'
 import './world-v2.css'
@@ -553,6 +554,9 @@ export default function FamilyPage() {
 
         {/* NAV-T05: Círculos e Ficha viraram seções de Família. */}
         <FamilyNav />
+
+        {/* HOUSEHOLD-PLAN-001 §3.7: quem saiu deixou itens na Casa? Só o Admin vê. */}
+        <DepartureDecisions pt={pt} />
 
         {loading ? (
           <Card><p className="t-body ink-2">…</p></Card>
