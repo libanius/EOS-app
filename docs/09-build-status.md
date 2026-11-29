@@ -1,5 +1,9 @@
 # 09 — Build Status
 
+## Operational handoff 2026-11-29 — HPLAN-T04 (funções puras do Plano da casa)
+
+`lib/household-plan.ts` + 21 testes: `housePlan`, `derivedStatus`, `canDo`, `departureSnapshot`. As Casas de todas as contas viram filhas de uma raiz virtual para a cobertura enxergar a casa inteira. Nada lê essas funções ainda. Próximo: HPLAN-T05 — `GET /api/plan`, `/api/checklist` servindo o Plano da casa e o World lendo o `pct` da casa (é aqui que as três contas passam a ver a mesma faixa).
+
 ## Operational handoff 2026-11-29 — HPLAN-T03 (classificação ITEM/AÇÃO) + spec v1.1
 
 Spec HOUSEHOLD-PLAN-001 v1.1 (§3.3a, D-244): o ITEM se liga ao Estoque pela **raiz** do catálogo. `lib/plan-kind.ts` + `npm run classify:plan` (a seco por padrão; correções do dono em `scripts/plan-kind-overrides.json`). Simulação contra produção: 4 linhas — 2 nomes livres → AÇÃO, 2 itens do Pilot do Paulo ligados à raiz (`remedios-reserva`, `pilhas`). **Gravada em produção em 2026-11-29** com autorização do dono e conferida (4 linhas, ITEM 2 / AÇÃO 2, nenhum ITEM sem raiz). Próximo: HPLAN-T04 (funções puras do Plano da casa). HPLAN-T10 (Pilot/EDU propõem com raiz) e o futuro STOCK-ROOT-001 (código de barras + curador LLM) estão registrados.
