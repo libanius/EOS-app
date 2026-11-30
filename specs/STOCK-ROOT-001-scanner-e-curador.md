@@ -1,5 +1,5 @@
 # SPEC — STOCK-ROOT-001: Scanner de produtos e curador da raiz
-Version: 1.2 | Status: **Ready** (aprovado pelo dono em 2026-11-30, D-247; v1.1 detalha §4.4 na ROOT-T02, D-248; v1.2 detalha §4.5 na ROOT-T03, D-249) | Author: Paulo Neto
+Version: 1.3 | Status: **Ready** (aprovado pelo dono em 2026-11-30, D-247; v1.1 detalha §4.4 na ROOT-T02, D-248; v1.2 detalha §4.5 na ROOT-T03, D-249; v1.3 detalha §4.6 na ROOT-T04, D-250) | Author: Paulo Neto
 Depende de: INVENTORY-001 (estoque único), HOUSEHOLD-PLAN-001 v1.6 (§3.3a raiz, §3.3b tipo e raiz na origem, D-P7, D-P9)
 
 > Regra 3: os edge cases estão aqui (§7) e não devem ser descobertos no código.
@@ -179,7 +179,7 @@ CREATE INDEX IF NOT EXISTS holdings_barcode_idx ON holdings (barcode) WHERE barc
 
 | Rota | Faz |
 |---|---|
-| `POST /api/scan/resolve` `{ code }` | Roda a cadeia §3.6 e devolve `{ code, name, brand, package, root, generic_name, food_type, is_medicine, ready: boolean, options?: Root[] }`. Limite por conta (rate limit) para não esgotar os bancos públicos. |
+| `POST /api/scan/resolve` `{ code, format?, name? }` | Roda a cadeia §3.6 e devolve o produto, a raiz, se está pronto e as opções (formato em §4.6). `format` é o que o leitor informou (só `UPC_E` muda algo, §4.4); `name` é a resposta da pessoa a "qual o nome?" (S6). Limite por conta (rate limit) para não esgotar os bancos públicos. |
 | `POST /api/scan/commit` `{ mode: 'in'|'out', locationId, lines: [{ code, root, qty, food_type?, chosenHoldingId? }] }` | Grava entradas/saídas no Estoque **dentro de `withStockWrite`** (trava da casa), grava as escolhas da casa e as confirmações. Devolve o que gravou e o que ficou pendente. |
 | `POST /api/scan/curate-name` `{ label }` | O curador para nome livre (§3.9). |
 | `GET /api/scan/search?q=&more=0|1` | Busca por nome (§3.10): catálogo + memória do EOS; com `more=1`, também os bancos abertos. Limite por conta. |
@@ -259,6 +259,47 @@ Em `lib/scan-banks.ts` (clientes e leitura das respostas) e `lib/scan-resolve.ts
 6. **Cache de curta duração:** `FOUND` e `NOT_FOUND` de cada código ficam **15 minutos** na memória da instância (até 500 códigos), para não repetir a consulta quando a mesma lata é lida de novo ou o curador falha. `LIMITED` e `UNAVAILABLE` não entram no cache, **nem um `NOT_FOUND` em que algum banco foi pulado por limite** (o banco pulado pode conhecer o código quando o limite voltar). O cache que dura é a memória do EOS (`product_codes`), gravada depois do curador (ROOT-T04).
 
 Nesta tarefa, nenhuma resposta de banco é gravada no banco de dados.
+
+### 4.6 O curador e a rota `POST /api/scan/resolve` (v1.3, D-250)
+
+Em `lib/scan-curator.ts` (pedido ao modelo e conferência da resposta), `lib/scan-service.ts` (o que a rota faz, com as dependências por parâmetro) e `app/api/scan/resolve/route.ts`.
+
+**O pedido ao curador.** Modelo de `getOpenAIModel()`, resposta só JSON, temperatura 0, até **8 s**. Recebe: nome, marca, categorias, tamanho da embalagem, se o banco disse que é remédio, e a lista de raízes (`rootListForPrompt`) com os tipos de comida (`FOOD_TYPES`). Instruções:
+- prefira uma raiz do catálogo; comida é sempre `comida` com o tipo; remédio é `remedios-reserva` com `is_medicine: true`;
+- raiz própria só quando nada do catálogo serve, como `custom:<nome genérico>`: sem marca, sem tamanho, sem número;
+- até 2 raízes alternativas; confiança honesta de 0 a 1.
+
+**A conferência do servidor** (`checkCurator`, pura, é o que vale — o modelo só sugere):
+- `root` do catálogo → aceita. `custom:` (ou nome solto) → vira `customKey(nome)`; se o nome for **idêntico** a uma raiz do catálogo (`catalogRootByName`), vira essa raiz.
+- **Raiz própria recusada** (S17, CA 12) se tiver: algarismo; unidade (g, kg, mg, ml, l, oz, lb, gal, ct, pack, un); **alguma palavra da marca** com 3 letras ou mais; mais de 4 palavras ou mais de 40 caracteres. Recusada → `root = null`.
+- `food_type` só fica se a raiz for `comida` e o tipo estiver em `FOOD_TYPES`; `comida` sem tipo válido → `outro`.
+- `is_medicine` = o do banco **ou** o do curador **ou** a raiz aceita ser `remedios-reserva`: o curador nunca transforma "remédio" em "não remédio" (§3.7), nem classifica como remédio dizendo que não é.
+- `confidence` fora de 0–1 ou não-número → 0. `generic_name` até 60 caracteres.
+- Alternativas: mesma conferência, sem repetir a raiz, no máximo 2.
+
+**A rota**, depois do login (401) e do código válido (`normalizeGtin`; inválido → 422):
+1. **Limite por conta: 60 leituras por minuto** (429).
+2. `resolveCode` (§4.5) para a casa de quem pede.
+   - `HOUSEHOLD` → raiz e tipo da casa, produto da memória do EOS, `source: HOUSEHOLD`. O nome genérico do EOS só rotula a raiz quando a casa escolheu a mesma raiz; correção para outra raiz própria usa as palavras da chave dela.
+   - `SHARED` → a entrada do EOS, `source: SHARED`.
+   - `FOUND` → curador com os dados do banco.
+   - `NOT_FOUND` sem `name` → `status: ASK_NAME`. **Com `name`** (1 a 120 caracteres) → curador só com o nome; os bancos não são consultados de novo.
+   - `PENDING` → 503 `{ status: 'PENDING' }`. `LIMITED` → 429.
+   - Código já conhecido ignora `name`.
+3. **Orçamento do curador por conta: 30 por minuto e 300 por dia** (`enforceAiBudget`); passou → 429.
+4. **Grava na memória do EOS** (`product_codes`) o produto com a raiz conferida, **só se a raiz não for nula**: `source` = o banco que achou, ou `PERSON` quando veio do nome; `confidence` do curador; `confirmations = 0`; foto só do Open Food Facts. **Nunca sobrescreve**: se outra casa gravou o mesmo código no mesmo instante, vale a que chegou primeiro, e a resposta é a dela (como `SHARED`).
+5. **Curador falhou** (erro, tempo, JSON inválido) ou raiz recusada → `status: CONFIRM`, `root: null`, nada gravado; as opções vêm das alternativas conferidas ou, sem elas, do banco (Open Food Facts → `comida`; openFDA → `remedios-reserva`). A pessoa escolhe ou toca em "Outra".
+
+**A resposta (200):**
+```
+{ status: 'READY' | 'CONFIRM' | 'ASK_NAME',
+  code,
+  product: { name, brand, generic_name, package: { qty, unit } | null, image_url, image_credit, is_medicine } | null,
+  root: { key, pt, en } | null, food_type, source: 'HOUSEHOLD' | 'SHARED' | 'CURATOR' | null,
+  reason?: 'NO_ROOT' | 'MEDICINE' | 'LOW_CONFIDENCE',
+  options: Array<{ key, pt, en }> }
+```
+`READY` ou `CONFIRM` vêm de `readyToSave` (§4.4): o recém-classificado conta como `CURATOR`. `options` tem a raiz atual primeiro e no máximo 3 (o cliente põe "Outra"). Rótulo de raiz própria = o nome genérico, ou as palavras da chave.
 
 ---
 
@@ -355,7 +396,7 @@ Nesta tarefa, nenhuma resposta de banco é gravada no banco de dados.
 | ROOT-T01 | Migração (§4.1) + teste SQL + docs 06/37 |
 | ROOT-T02 | Funções puras (§4.4) com testes |
 | ROOT-T03 | Cadeia de resolução e clientes dos bancos (OFF, openFDA, UPCitemdb) com cache e limites (§4.5) |
-| ROOT-T04 | Curador (prompt, validação da raiz, confiança, remédio) e a rota `POST /api/scan/resolve`, que grava o resultado na memória do EOS |
+| ROOT-T04 | Curador (prompt, validação da raiz, confiança, remédio) e a rota `POST /api/scan/resolve`, que grava o resultado na memória do EOS (§4.6) |
 | ROOT-T05 | `POST /api/scan/commit` (entrada e saída dentro de `withStockWrite`) |
 | ROOT-T06 | Folha do scanner (§3.2–3.5) com `html5-qrcode` |
 | ROOT-T07 | Curador para nome livre na folha Novo item (§3.9) e busca por nome no scanner (§3.10) |

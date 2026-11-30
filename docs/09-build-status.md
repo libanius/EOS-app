@@ -1,5 +1,9 @@
 # 09 — Build Status
 
+## Operational handoff 2026-11-30 — ROOT-T04 (curador e `/api/scan/resolve`)
+
+`POST /api/scan/resolve` existe e grava na memória do EOS (`product_codes`): é a primeira escrita do scanner em produção. Nenhuma tela chama a rota ainda (a folha vem na ROOT-T06). Usa `OPENAI_API_KEY`/`OPENAI_MODEL` como o resto do app. Spec v1.3 §4.6 (D-250). Próximo: ROOT-T05 (`/api/scan/commit`, entrada e saída no Estoque).
+
 ## Operational handoff 2026-11-30 — ROOT-T03 (bancos públicos e a cadeia)
 
 `lib/scan-banks.ts` (Open Food Facts, openFDA, UPCitemdb) e `lib/scan-resolve.ts` (casa → memória do EOS → bancos, com limites no Postgres e cache de 15 min). Spec v1.2 §4.5 (D-249). Nada no app chama isto ainda e nada é gravado. `OPENFDA_API_KEY` é opcional. Próximo: ROOT-T04 (curador + `POST /api/scan/resolve`).

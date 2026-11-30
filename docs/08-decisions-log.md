@@ -1,6 +1,14 @@
 # 08 — Decisions Log
 
 
+## D-250 — O curador sugere, o servidor decide; a memória do EOS não se sobrescreve (2026-11-30)
+
+**Contexto**: na ROOT-T04, o spec dizia o que o curador devolve, mas não como o servidor confere, quando grava na memória compartilhada, o que acontece se o modelo falha, nem como a pessoa responde "qual o nome?".
+
+**Decisão** (spec v1.3 §4.6, Regra 4 antes do código): o servidor confere tudo o que o modelo devolve (`checkCurator`): raiz própria com algarismo, unidade, palavra da marca ou mais de 4 palavras é recusada; tipo de comida só na raiz `comida`; remédio nunca vira não-remédio. Grava na memória do EOS só com raiz conferida, inclusive com confiança baixa (ela não entra pronta em outra casa, D-248); nunca sobrescreve, e quem chega primeiro vale. Curador fora do ar → a pessoa escolhe entre opções, nada gravado. A resposta a "qual o nome?" vai na mesma rota (`name`), sem consultar os bancos de novo, e grava com origem `PERSON`. Limites: 60 leituras por minuto por conta; curador 30 por minuto e 300 por dia por conta.
+
+---
+
 ## D-249 — Bancos públicos: formato, limites e o que vira "a classificar" (2026-11-30)
 
 **Contexto**: na ROOT-T03, o spec dizia quais bancos consultar, mas não como ler cada um, quanto gastar nem o que fazer quando um falha.
