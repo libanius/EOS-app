@@ -9,6 +9,8 @@
 
 **O `id` de `/api/checklist` não é mais id de linha (29 Nov 2026).** Desde a HPLAN-T06 é a chave do item no Plano da casa (`raiz|kit|cenário`, codificada), porque o item pode ter linhas em várias contas. Escrever no Plano: sempre por `writePlan`. Estado e edição vão na linha de quem age; apagar vai em todas as contas da casa. Renomear não muda a raiz. HOUSEHOLD-PLAN-001 v1.3 §4.3a.
 
+**A memória do EOS (`product_codes`) nunca é sobrescrita pela rota de leitura (30 Nov 2026).** `/api/scan/resolve` grava com `upsert ... ignoreDuplicates`: quem chegou primeiro vale, e só `sharedUpdate` (2 casas concordando, na ROOT-T05) muda a raiz. Entrada com confiança baixa É gravada de propósito: `readyToSave` impede que ela entre pronta noutra casa sem uma confirmação. D-250.
+
 **Bancos de produto: limites contados no Postgres, nunca em memória (30 Nov 2026).** O UPCitemdb grátis dá 100 consultas por dia por IP e o openFDA sem chave, 1000 por dia; o EOS para antes (95 e 900) usando `enforceRateLimit` com janela explícita, porque contador em memória não limita nada no Vercel. Foto de produto só de `*.openfoodfacts.org` (CC BY-SA, com crédito); a do UPCitemdb é de loja e nunca é guardada. D-249.
 
 **Código de barras é sempre GTIN-14 (30 Nov 2026).** Todo código lido passa por `normalizeGtin` (`lib/scan-rules.ts`) antes de tocar no banco: 14 dígitos, verificador GS1 conferido, UPC-E expandido para UPC-A. `product_codes.code` e `holdings.barcode` têm CHECK de 14 dígitos — gravar o código cru do leitor quebra. "Raiz" na memória compartilhada é o PAR (raiz, tipo de comida): feijão→arroz é troca de raiz. D-248.
