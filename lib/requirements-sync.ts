@@ -52,6 +52,8 @@ export type ChecklistWrite = {
   acquired: boolean
   kit_type: string | null
   status?: AcquisitionStatus | null
+  /** HPLAN-T10 (§3.3b): o tipo que quem propõe deu. Ausente = não mexe no tipo gravado. */
+  kind?: 'ITEM' | 'ACTION'
 }
 
 export type RequirementRow = {
@@ -64,6 +66,7 @@ export type RequirementRow = {
   tier: ChecklistWrite['tier']
   status: AcquisitionStatus
   provenance: Provenance
+  kind?: 'ITEM' | 'ACTION'
 }
 
 /**
@@ -90,6 +93,7 @@ export function requirementRowFor(
     // `status` explícito vence; senão deriva do booleano legado.
     status: row.status ?? statusFromLegacy(row.acquired),
     provenance,
+    ...(row.kind ? { kind: row.kind } : {}),
   }
 }
 

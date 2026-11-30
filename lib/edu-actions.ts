@@ -6,6 +6,10 @@ export type EduPreparednessProposal = {
   tier: ChecklistTier
   quantity: number
   unit: string | null
+  /** HPLAN-T10 (§3.3b): ITEM é coisa para ter; ACTION é algo a fazer. Ausente = ITEM no servidor. */
+  kind?: 'ITEM' | 'ACTION'
+  /** A raiz do Estoque que o ITEM é, da lista do catálogo. */
+  root?: string | null
 }
 
 const MAX_ACTION_LENGTH = 96

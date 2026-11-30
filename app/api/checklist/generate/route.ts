@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { syncRequirements } from '@/lib/requirements-sync'
+import { proposalKey, proposalUnit, rootListForPrompt } from '@/lib/proposal-key'
 import { newRowStatusFor, onlyNewForViewer } from '@/lib/household-plan-server'
 import { ensureProfile } from '@/lib/ensure-profile'
 import { getOpenAIClient, getOpenAIModel } from '@/lib/openai'
@@ -9,7 +10,6 @@ import { getHousehold } from '@/lib/household'
 import { getRelevantChunks } from '@/lib/knowledge'
 import {
   buildChecklistPrompt,
-  canonicalKey,
   type ChecklistGenerateInput,
   type ChecklistTier,
 } from '@/lib/checklist'
@@ -26,6 +26,8 @@ interface LLMItem {
   tier: ChecklistTier
   quantity: number
   unit?: string | null
+  /** HPLAN-T10: a raiz que o modelo escolheu da lista (§3.3b.2). */
+  root?: string | null
 }
 
 const TIERS: ChecklistTier[] = ['ESSENTIAL', 'MODERATE', 'EXCELLENT']
@@ -129,7 +131,7 @@ export async function POST(req: NextRequest) {
         },
         {
           role: 'user',
-          content: buildChecklistPrompt(input) + ragContext,
+          content: buildChecklistPrompt(input) + ragContext + `\n\nRAÍZES DO ESTOQUE: ${rootListForPrompt(true)}`,
         },
       ],
       response_format: { type: 'json_object' },
@@ -151,16 +153,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'No items generated' }, { status: 500 })
   }
 
-  const rows = items.map((i) => ({
-    profile_id: user.id,
-    scenario_id: scenarioId,
-    kit_type: kitType,
-    canonical_key: canonicalKey(i.name),
-    item_name: i.name,
-    tier: i.tier,
-    quantity: i.quantity ?? 1,
-    unit: i.unit ?? null,
-  }))
+  // Kit é equipamento: tudo ITEM, com a raiz que o modelo escolheu (§3.3b).
+  const rows = items.map((i) => {
+    const { resourceKey, kind } = proposalKey({ name: i.name, kind: 'ITEM', root: i.root })
+    return {
+      profile_id: user.id,
+      scenario_id: scenarioId,
+      kit_type: kitType,
+      canonical_key: resourceKey,
+      item_name: i.name,
+      tier: i.tier,
+      quantity: i.quantity ?? 1,
+      unit: proposalUnit(resourceKey, i.unit),
+      kind,
+    }
+  })
 
   /*
    * Cutover (D-176): a geração passa a criar requisitos. `checklists` está

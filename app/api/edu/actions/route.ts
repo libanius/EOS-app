@@ -3,6 +3,8 @@ import { buildEduPreparednessProposals, cleanEduActionText, type EduPreparedness
 import { generationParams, getOpenAIClient, getOpenAIModel } from '@/lib/openai'
 import { enforceAiBudget, rateLimitHeaders } from '@/lib/rate-limit'
 import { createClient } from '@/lib/supabase/server'
+import { catalogEntry } from '@/lib/resource-catalog'
+import { rootListForPrompt } from '@/lib/proposal-key'
 
 type Body = {
   language?: 'pt' | 'en'
@@ -32,6 +34,9 @@ function normalizeActions(value: unknown): EduPreparednessProposal[] {
         tier,
         quantity: Math.max(1, Math.min(99, Math.floor(Number(record.quantity) || 1))),
         unit: typeof record.unit === 'string' && record.unit.trim() ? record.unit.trim().slice(0, 24) : null,
+        // HPLAN-T10 (§3.3b): o tipo e a raiz que o curador deu; raiz fora do catálogo não passa.
+        kind: record.kind === 'ACTION' ? 'ACTION' : 'ITEM',
+        root: record.kind !== 'ACTION' && typeof record.root === 'string' && catalogEntry(record.root) ? record.root : null,
       }
     })
     .filter((item): item is EduPreparednessProposal => Boolean(item))
@@ -82,7 +87,9 @@ export async function POST(req: NextRequest) {
           role: 'system',
           content: [
             'You curate emergency-preparedness education into short checklist actions.',
-            `Return only JSON: {"actions":[{"name":"...","tier":"ESSENTIAL","quantity":1,"unit":null}]}.`,
+            `Return only JSON: {"actions":[{"name":"...","kind":"ITEM","root":null,"tier":"ESSENTIAL","quantity":1,"unit":null}]}.`,
+            'kind is ITEM when the action is to have a physical thing at home, ACTION when it is something to do or know (knowledge is never ITEM).',
+            `For ITEM, root is the key of the Stock root the thing IS, copied from this list: ${rootListForPrompt(language === 'pt')}. If none fits, null. Never invent a key. For ACTION, root is null.`,
             `Write every action in ${target}.`,
             'Rules: no markdown, no asterisks, no quotes, no video timestamps, no minute markers, no long explanations.',
             'Use clear imperative or action-noun checklist language. Prefer actionable meaning over transcript wording.',

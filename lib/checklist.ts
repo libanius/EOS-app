@@ -64,11 +64,19 @@ function familyContext(input: ChecklistGenerateInput): string {
 - Tem condições médicas: ${input.hasMedicalConditions}`
 }
 
-const JSON_OUTPUT = `OUTPUT - responda APENAS com JSON válido, sem markdown fences:
+/*
+ * HPLAN-T10 (§3.3b): cada item diz a raiz do Estoque que ele é, escolhida
+ * da lista; sem raiz que sirva, "root": null. O servidor ignora raiz fora da
+ * lista.
+ */
+const JSON_OUTPUT = `Em "root", a chave da RAIZ DO ESTOQUE que o item É (lista no fim); se nenhuma servir, null.
+
+OUTPUT - responda APENAS com JSON válido, sem markdown fences:
 {
   "items": [
-    { "name": "Água engarrafada", "tier": "ESSENTIAL", "quantity": 6, "unit": "litros" },
-    { "name": "Kit primeiros socorros", "tier": "ESSENTIAL", "quantity": 1, "unit": "unidade" }
+    { "name": "Água engarrafada", "tier": "ESSENTIAL", "quantity": 6, "unit": "L", "root": "agua" },
+    { "name": "Kit primeiros socorros", "tier": "ESSENTIAL", "quantity": 1, "unit": "un", "root": "kit-medico" },
+    { "name": "Corda de nylon 15 m", "tier": "MODERATE", "quantity": 1, "unit": "un", "root": null }
   ]
 }`
 

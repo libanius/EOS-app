@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { catalogEntry, isCustomKey, suggest, unitsFor, type CatalogEntry } from '@/lib/resource-catalog'
 import { FOOD_TYPES, mealsOf, type FoodType } from '@/lib/inventory'
-import { mealsText, placeOptions, removalLeavesHouseWithout, type ApiHouse, type ApiItem } from '@/lib/stock-view'
+import { mealsText, placeOptions, planCoverOptions, removalLeavesHouseWithout, type ApiHouse, type ApiItem, type PlanCoverOption } from '@/lib/stock-view'
 import './stock.css'
 
 type Lang = 'pt' | 'en'
@@ -46,6 +46,7 @@ const T = {
     informed: 'Estoque informado: o número que a casa digitou antes, sem detalhar. Pode editar ou detalhar em itens.',
     bag: 'Esta mochila também é um lugar. Para mudar o nome ou apagar, use o lugar.',
     error: 'Não foi possível gravar. Tente de novo.',
+    covers: 'Isto cobre um item do Plano?', coversIs: (n: string) => `Cobre o item do Plano: ${n}`,
   },
   en: {
     newTitle: 'New item', name: 'Name', namePh: 'E.g.: Water jug, Midland radio',
@@ -61,6 +62,7 @@ const T = {
     informed: 'Informed stock: the number your home typed before, without detail. You can edit it or detail it as items.',
     bag: 'This backpack is also a place. To rename or delete it, use the place.',
     error: 'Could not save. Try again.',
+    covers: 'Does this cover a Plan item?', coversIs: (n: string) => `Covers the Plan item: ${n}`,
   },
 }
 
@@ -105,6 +107,19 @@ export default function StockItemSheet({ lang, house, item, defaultLocationId, i
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
+  // HPLAN-T10 (§3.3b.6, E23): itens do Plano com raiz própria que a casa ainda não tem.
+  const [planOptions, setPlanOptions] = useState<PlanCoverOption[]>([])
+
+  useEffect(() => {
+    if (editing) return
+    let vivo = true
+    fetch('/api/plan', { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (vivo) setPlanOptions(planCoverOptions(d?.items)) })
+      .catch(() => null)
+    return () => { vivo = false }
+  }, [editing])
+  const linkedPlan = resourceKey ? planOptions.find(o => o.key === resourceKey) ?? null : null
 
   useEffect(() => {
     titleRef.current?.focus()
@@ -217,8 +232,26 @@ export default function StockItemSheet({ lang, house, item, defaultLocationId, i
             ))}
           </div>
         )}
+        {!editing && !resourceKey && planOptions.length > 0 && (
+          // "Isto cobre aquele item do Plano": a compra grava a raiz do item (E32).
+          <div className="st-suggest">
+            <span className="st-note">{t.covers}</span>
+            {planOptions.map(o => (
+              <button key={o.key} type="button" className="st-chip"
+                onClick={() => { setResourceKey(o.key); if (!label.trim()) setLabel(o.label); setUnit('un'); setSize('1') }}>
+                {o.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {!editing && linkedPlan && (
+          <div className="st-suggest">
+            <button type="button" className="st-chip" aria-pressed="true" aria-label={`${t.change}: ${linkedPlan.label}`}
+              onClick={() => setResourceKey(null)}>{t.coversIs(linkedPlan.label)} ✕</button>
+          </div>
+        )}
         {!editing && !resourceKey && label.trim() && suggestions.length === 0 && <p className="st-note">{t.custom}</p>}
-        {resourceKey && isCustomKey(resourceKey) && <p className="st-note">{t.custom}</p>}
+        {resourceKey && isCustomKey(resourceKey) && !linkedPlan && <p className="st-note">{t.custom}</p>}
 
         {editing && measure === 'count' && (
           <div className="st-stepper">

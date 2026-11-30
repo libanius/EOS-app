@@ -1,6 +1,14 @@
 # 08 — Decisions Log
 
 
+## D-246 — Tipo e raiz vêm de quem propõe (2026-11-30)
+
+**Contexto**: na HPLAN-T10, as cinco portas do Plano (Pilot, EDU, Alertas, Debrief, gerador de kit) gravavam tudo como ITEM e com a chave do nome: ação do Pilot virava item que nunca fica feito, e item de nome livre nunca era coberto pelo Estoque.
+
+**Decisão** (dono, spec v1.6 §3.3b, D-P9): quem propõe dá o tipo e a raiz (o modelo escolhendo da lista do catálogo, ou o código do gerador); o servidor aceita só raiz do catálogo. Item sem raiz liga sozinho apenas quando o nome é **idêntico** ao do catálogo, sem contar acento, maiúscula e plural — melhor experiência ("Lanterna" encontra as lanternas que a casa tem) com erro possível só para o lado seguro. Sem tipo = ITEM. No Estoque, "Isto cobre um item do Plano?" liga a compra a um item `custom:`.
+
+---
+
 ## D-245 — O plano antigo volta pela revisão do Admin (2026-11-29)
 
 **Contexto**: na HPLAN-T08, as 13 linhas antigas do Paulo têm todas nome livre; 7 marcadas, das quais 2 são conhecimento do EDU. A Loratadine antiga tem outra chave e não casa com a do plano. O spec v1.3 não dizia como gravar o descarte nem que tipo e raiz uma linha trazida recebe.

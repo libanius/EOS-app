@@ -1,5 +1,5 @@
 # SPEC — HOUSEHOLD-PLAN-001: O Plano é da casa
-Version: 1.6 | Status: **Ready** (aprovado pelo dono em 2026-11-28, D-243; v1.1 aprovada em 2026-11-29: ligação pela raiz, §3.3a, D-P7; v1.2: §11 — `/api/checklist` muda junto com as escritas; v1.3: §4.3a — onde cada escrita grava, achados da HPLAN-T06; v1.4 aprovada em 2026-11-29: §3.8a e §4.7 — como a revisão do plano antigo grava, achados da HPLAN-T08, D-P8; v1.5: §3.3 — item sem unidade conta na unidade da raiz, achado da HPLAN-T09; v1.6: §3.3b, §4.8 — como o Pilot, o EDU e os outros geradores entregam tipo e raiz, achados da HPLAN-T10, **Draft até o dono aprovar**) | Author: Paulo Neto
+Version: 1.6 | Status: **Ready** (aprovado pelo dono em 2026-11-28, D-243; v1.1 aprovada em 2026-11-29: ligação pela raiz, §3.3a, D-P7; v1.2: §11 — `/api/checklist` muda junto com as escritas; v1.3: §4.3a — onde cada escrita grava, achados da HPLAN-T06; v1.4 aprovada em 2026-11-29: §3.8a e §4.7 — como a revisão do plano antigo grava, achados da HPLAN-T08, D-P8; v1.5: §3.3 — item sem unidade conta na unidade da raiz, achado da HPLAN-T09; v1.6: §3.3b, §4.8 — como o Pilot, o EDU e os outros geradores entregam tipo e raiz, achados da HPLAN-T10, D-P9, aprovada em 2026-11-30) | Author: Paulo Neto
 Depende de: INVENTORY-001 (estoque único), SIGNAL-002 (Ready), docs/12 (Círculos), docs/37 §15–§19 e §28
 
 > Regra 3: os edge cases estão aqui (§7) e não devem ser descobertos no código.
@@ -116,7 +116,7 @@ Achados no código de 2026-11-30: cinco portas gravam no Plano pela mesma rota (
 4. **O servidor decide a chave**, na mesma regra para todas as portas:
    - AÇÃO → chave do nome (como hoje).
    - ITEM com raiz do catálogo → a chave é a raiz.
-   - ITEM sem raiz válida → se o nome **é** o de uma raiz (chave ou nome PT/EN, sem acento nem caixa: "Lanterna", "Água potável"), essa raiz; senão a raiz própria `custom:<nome>` — a mesma chave que o Estoque grava quando alguém registra uma coisa com esse nome.
+   - ITEM sem raiz válida → se o nome **é** o de uma raiz (chave ou nome PT/EN, sem contar acento, maiúscula e o "s" do plural: "Lanterna", "Lanternas", "Água potável", "Pilha"), essa raiz; senão a raiz própria `custom:<nome>`. Nome mais específico ("Lanterna de cabeça", "Pilhas recarregáveis AA") **não** liga sozinho: o erro possível é só para o lado seguro ("a casa ainda não tem"), e o "isto cobre" (item 6) corrige com um toque — a mesma chave que o Estoque grava quando alguém registra uma coisa com esse nome.
    - Sem tipo (cliente antigo em cache): ITEM, com a regra acima. Lado conservador: só fica feito com o Estoque.
    - Raiz inventada pelo modelo (fora da lista) é tratada como vazia.
 5. **Mesma chave na casa não duplica** (já é a regra da escrita por chave + kit). Duas propostas de "pilhas" em dias diferentes são um item só.
@@ -321,7 +321,8 @@ ALTER TABLE legacy_plan_reviews ENABLE ROW LEVEL SECURITY;
 ```
 
 - `kind` ausente = ITEM; `root` ausente, vazia ou fora do catálogo = sem raiz.
-- A função pura `proposalKey({ name, kind, root })` → `{ resourceKey, kind }` (§3.3b.4) é a única regra; `requirementRowFor` grava `kind`.
+- A função pura `proposalKey({ name, kind, root })` → `{ resourceKey, kind }` (§3.3b.4) é a única regra; `requirementRowFor` grava `kind` (só quando veio: escrita que não diz o tipo não mexe no gravado).
+- A unidade do ITEM passa por `proposalUnit`: o gerador escreve "litros"/"unidade", a raiz aceita "L"/"un". Sinônimo reconhecido vira a unidade da raiz; unidade de outra medida vira nula (e nula conta na unidade da raiz, §3.3). Nunca troca de medida: 6 "litros" nunca vira 6 "gal".
 - A folha do Estoque lê os ITENS `custom:` não cobertos de `GET /api/plan` (já existe); nenhuma rota nova.
 
 ### 4.6 Funções puras (com teste)
@@ -439,7 +440,7 @@ ALTER TABLE legacy_plan_reviews ENABLE ROW LEVEL SECURITY;
 | D-P5 | Item que "fica com a casa" vai para a conta de quem? | **Do Admin** que decidiu. |
 | D-P6 | O plano antigo (13 itens) volta como? | **Revisão um a um**, na tela "Revisar plano antigo". |
 | D-P8 | (v1.4, aprovada em 2026-11-29) Como a revisão do plano antigo grava? | Tabela própria `legacy_plan_reviews`; trazer pede Item/Ação e raiz, sem pré-marcar; linha marcada no antigo pergunta "Ainda tem?"/"Já foi feita?". |
-| D-P9 | (v1.6, a aprovar) Quem dá o tipo e a raiz de um item proposto? | Quem propõe (o modelo, escolhendo da lista do catálogo, ou o código do gerador). O servidor só aceita raiz do catálogo; sem raiz, nome idêntico ao do catálogo ou `custom:`. Sem tipo = ITEM. No Estoque, "Cobre: <item do Plano>" liga a compra a um item `custom:`. |
+| D-P9 | (v1.6, aprovada em 2026-11-30) Quem dá o tipo e a raiz de um item proposto? | Quem propõe (o modelo, escolhendo da lista do catálogo, ou o código do gerador). O servidor só aceita raiz do catálogo; sem raiz, nome idêntico ao do catálogo ou `custom:`. Nome idêntico ao do catálogo, sem contar acento, maiúscula e plural, liga sozinho (melhor experiência: "Lanterna" encontra as lanternas que a casa já tem). Sem tipo = ITEM. No Estoque, "Cobre: <item do Plano>" liga a compra a um item `custom:`. |
 | D-P7 | Como um item de nome livre se liga ao Estoque? (2026-11-29) | Pela **raiz**. Hoje, a raiz do catálogo; depois, o curador por LLM do STOCK-ROOT-001 (com código de barras). As 2 linhas do Paulo foram ligadas à mão: Loratadine → `remedios-reserva`, baterias → `pilhas`, ambas ITEM. |
 
 Todas as perguntas respondidas. Spec aprovado como **Ready** pelo dono em 2026-11-28 (D-243).

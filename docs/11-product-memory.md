@@ -1,6 +1,8 @@
 # 11 — Product Memory
 
 
+**Toda porta do Plano passa por `proposalKey` (30 Nov 2026, HPLAN-T10).** `save-items` e `generate` não calculam mais a chave pelo nome: AÇÃO → chave do nome; ITEM → raiz do catálogo (dada por quem propõe, ou nome idêntico sem acento/maiúscula/plural) ou `custom:<nome>`. Sem `kind` = ITEM. `requirementRowFor` só escreve `kind` quando veio, para escritas antigas (toggle, PATCH) não rebaixarem o tipo. Unidade do gerador ("litros") passa por `proposalUnit`. HOUSEHOLD-PLAN-001 v1.6 §3.3b, D-246.
+
 **Item sem unidade conta na unidade da raiz (29 Nov 2026, HPLAN-T09).** `coverRequirement` compara unidade com unidade; linha do Plano com `unit` nula (todas as do Pilot) contra Estoque em `un` dava `unknown` e o Plano ficava em 0% com o item em casa. `housePlan` agora completa a unidade pela raiz (`unitsFor(key)[0]`) dos dois lados. Nenhum dado foi reescrito. HOUSEHOLD-PLAN-001 v1.5 §3.3.
 
 **`checklists` só volta pela revisão do Admin, e revisada não volta (29 Nov 2026).** As linhas antigas são do Paulo, todas de nome livre. "Revisar plano antigo" (O que falta) é só Admin; a decisão fica em `legacy_plan_reviews` (PK = `checklist_id`), gravada junto com a linha do Plano pela função `bring_legacy_plan_row` (uma transação). Item trazido sem unidade recebe a primeira unidade da raiz, senão a cobertura fica `unknown`. Pendente é só pela chave: a Loratadine antiga aparece mesmo com a nova no plano, por design (o app não liga por nome parecido). Raiz `custom:<nome>` é a mesma chave que o Estoque grava para esse nome. HOUSEHOLD-PLAN-001 v1.4 §3.8a, D-245.
