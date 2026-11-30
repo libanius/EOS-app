@@ -32,6 +32,8 @@ import {
 } from './inventory'
 
 export type HouseItem = ReconcileItem & {
+  /** Código de barras GTIN-14 de quem entrou pelo scanner (STOCK-ROOT-001 §4.1). */
+  barcode?: string | null
   provenanceRef: string | null
   createdBy: string | null
   updatedBy: string | null
@@ -58,7 +60,7 @@ type HoldingRow = {
   kind: 'CONSUMABLE' | 'DURABLE'; quantity: number | string; unit: string | null
   brand: string | null; model: string | null; notes: string | null; expires_on: string | null
   category: string | null; food_type: string | null; meals_override: number | string | null
-  provenance: string; provenance_ref: string | null; created_by: string | null; updated_by: string | null
+  provenance: string; provenance_ref: string | null; barcode?: string | null; created_by: string | null; updated_by: string | null
   created_at: string; updated_at: string
 }
 
@@ -68,7 +70,7 @@ type LocationRow = {
 }
 
 export const HOLDING_COLUMNS =
-  'id, profile_id, location_id, resource_key, label, kind, quantity, unit, brand, model, notes, expires_on, category, food_type, meals_override, provenance, provenance_ref, created_by, updated_by, created_at, updated_at'
+  'id, profile_id, location_id, resource_key, label, kind, quantity, unit, brand, model, notes, expires_on, category, food_type, meals_override, provenance, provenance_ref, barcode, created_by, updated_by, created_at, updated_at'
 
 export function rowToItem(r: HoldingRow): HouseItem {
   return {
@@ -88,6 +90,7 @@ export function rowToItem(r: HoldingRow): HouseItem {
     mealsOverride: r.meals_override === null || r.meals_override === undefined ? null : Number(r.meals_override),
     provenance: r.provenance,
     provenanceRef: r.provenance_ref,
+    barcode: r.barcode ?? null,
     createdBy: r.created_by,
     updatedBy: r.updated_by,
     category: r.category,

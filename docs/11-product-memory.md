@@ -9,6 +9,8 @@
 
 **O `id` de `/api/checklist` não é mais id de linha (29 Nov 2026).** Desde a HPLAN-T06 é a chave do item no Plano da casa (`raiz|kit|cenário`, codificada), porque o item pode ter linhas em várias contas. Escrever no Plano: sempre por `writePlan`. Estado e edição vão na linha de quem age; apagar vai em todas as contas da casa. Renomear não muda a raiz. HOUSEHOLD-PLAN-001 v1.3 §4.3a.
 
+**Item do scanner = `provenance MANUAL` + `provenance_ref 'scanner'` (30 Nov 2026).** O CHECK de `holdings.provenance` não tem `SCANNER`, e de propósito não ganhou: quem registrou foi a pessoa. Para achar o que entrou pelo scanner, filtre `provenance_ref = 'scanner'` ou `barcode IS NOT NULL`. O servidor nunca confia no `confirmed` do cliente sozinho: recalcula `readyToSave` com o que está no banco, e remédio sem `confirmed` fica pendente. D-251.
+
 **A memória do EOS (`product_codes`) nunca é sobrescrita pela rota de leitura (30 Nov 2026).** `/api/scan/resolve` grava com `upsert ... ignoreDuplicates`: quem chegou primeiro vale, e só `sharedUpdate` (2 casas concordando, na ROOT-T05) muda a raiz. Entrada com confiança baixa É gravada de propósito: `readyToSave` impede que ela entre pronta noutra casa sem uma confirmação. D-250.
 
 **Bancos de produto: limites contados no Postgres, nunca em memória (30 Nov 2026).** O UPCitemdb grátis dá 100 consultas por dia por IP e o openFDA sem chave, 1000 por dia; o EOS para antes (95 e 900) usando `enforceRateLimit` com janela explícita, porque contador em memória não limita nada no Vercel. Foto de produto só de `*.openfoodfacts.org` (CC BY-SA, com crédito); a do UPCitemdb é de loja e nunca é guardada. D-249.

@@ -1,5 +1,9 @@
 # 09 — Build Status
 
+## Operational handoff 2026-11-30 — ROOT-T05 (`/api/scan/commit`)
+
+`POST /api/scan/commit` grava Entrada e Saída no Estoque (dentro de `withStockWrite`), a escolha da casa (`household_product_choices`) e a memória do EOS (`product_codes`). Itens do scanner têm `barcode` e `provenance_ref = 'scanner'`. `HouseItem` passou a trazer `barcode`. Nenhuma tela chama a rota ainda. Spec v1.4 §4.7 (D-251). Próximo: ROOT-T06 (a folha do scanner).
+
 ## Operational handoff 2026-11-30 — ROOT-T04 (curador e `/api/scan/resolve`)
 
 `POST /api/scan/resolve` existe e grava na memória do EOS (`product_codes`): é a primeira escrita do scanner em produção. Nenhuma tela chama a rota ainda (a folha vem na ROOT-T06). Usa `OPENAI_API_KEY`/`OPENAI_MODEL` como o resto do app. Spec v1.3 §4.6 (D-250). Próximo: ROOT-T05 (`/api/scan/commit`, entrada e saída no Estoque).
