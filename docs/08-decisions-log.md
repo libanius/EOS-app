@@ -1,6 +1,16 @@
 # 08 — Decisions Log
 
 
+## D-253 — Leitura do scanner percebida sem olhar a lista (2026-11-30)
+
+No primeiro teste no iPhone, o dono continuou apontando para um código que já
+tinha sido lido: o bip não tocou (o Safari só libera áudio da web depois de um
+toque da pessoa) e o iPhone não vibra pela API da web. Decisão (STOCK-ROOT-001
+v1.6 §4.8): a moldura da câmera fica verde com "✓ Lido" / "✓ +1" por ~1 s; o
+áudio é liberado no toque que abre a folha; vibração pela API quando existe e,
+no iPhone, pelo toque leve do iOS 18+ (interruptor). Repetição em < 2 s não dá
+sinal.
+
 ## D-252 — A folha do scanner: a mesma regra no aparelho e no servidor (2026-11-30)
 
 **Contexto**: na ROOT-T06, o spec descrevia a folha (§3.2–§3.5) mas não dizia quantas consultas fazer, o que guardar no aparelho para funcionar sem rede, como a Saída pergunta antes de gravar, nem o que acontece ao trocar Entrada/Saída com leituras na lista.
