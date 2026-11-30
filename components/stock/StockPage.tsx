@@ -31,6 +31,7 @@ import {
 import PreparednessNav from '@/components/world-v2/PreparednessNav'
 import StockItemSheet, { type ItemPayload } from './StockItemSheet'
 import StockPlaceSheet, { type PlaceMode } from './StockPlaceSheet'
+import { primeScanAudio } from '@/lib/scan-feedback'
 import ScannerSheet from './ScannerSheet'
 import './stock.css'
 
@@ -244,7 +245,7 @@ export default function StockPage() {
             <p className="st-eyebrow">{t.eyebrow}</p>
             <h1 className="st-title">{t.title}</h1>
           </div>
-          <button type="button" className="st-scan" aria-label={t.scan} title={t.scan} onClick={() => setSheet({ kind: 'scan' })}>
+          <button type="button" className="st-scan" aria-label={t.scan} title={t.scan} onClick={() => { primeScanAudio(); setSheet({ kind: 'scan' }) }}>
             <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" />
               <path d="M7 8v8M10 8v8M13 8v8M16 8v8" />
@@ -297,7 +298,7 @@ export default function StockPage() {
 
       {sheet?.kind === 'item' && (
         <StockItemSheet lang={lang} house={house} item={sheet.item} defaultLocationId={sheet.locationId}
-          onClose={() => setSheet(null)} onScan={() => setSheet({ kind: 'scan' })} onSave={saveItem} onRemove={removeItem} />
+          onClose={() => setSheet(null)} onScan={() => { primeScanAudio(); setSheet({ kind: 'scan' }) }} onSave={saveItem} onRemove={removeItem} />
       )}
       {sheet?.kind === 'scan' && (
         <ScannerSheet lang={lang} house={house} onClose={() => setSheet(null)} onHouse={setHouse} />

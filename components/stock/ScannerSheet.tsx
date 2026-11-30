@@ -20,6 +20,7 @@ import type { RootLabel, ScanResolveBody } from '@/lib/scan-service'
 import { myHomeId, placeOptions, quantityText, type ApiHouse } from '@/lib/stock-view'
 import { FOOD_TYPE_LABEL } from './StockItemSheet'
 import ScanCamera from './ScanCamera'
+import { scanFeedback, primeScanAudio, disposeScanFeedback } from '@/lib/scan-feedback'
 import './stock.css'
 
 type Lang = 'pt' | 'en'
@@ -27,7 +28,7 @@ type Lang = 'pt' | 'en'
 const T = {
   pt: {
     title: 'Scanner', in: 'Entrada', out: 'Saída', close: 'Fechar', where: { in: 'Guardar em', out: 'Tirar de' },
-    aim: 'Aponte para o código de barras', torch: 'Lanterna',
+    aim: 'Aponte para o código de barras', hitLabel: 'Lido', torch: 'Lanterna',
     read: { in: 'Lidos', out: 'Saindo' }, nothingYet: 'Nada é gravado antes de Concluir.',
     eachOut: 'Cada leitura tira 1 embalagem.',
     loading: 'Consultando…', pending: 'A classificar — sem conexão', typeName: 'Digitar o nome',
@@ -54,7 +55,7 @@ const T = {
   },
   en: {
     title: 'Scanner', in: 'In', out: 'Out', close: 'Close', where: { in: 'Store in', out: 'Take from' },
-    aim: 'Point at the barcode', torch: 'Flashlight',
+    aim: 'Point at the barcode', hitLabel: 'Scanned', torch: 'Flashlight',
     read: { in: 'Scanned', out: 'Going out' }, nothingYet: 'Nothing is saved until you tap Done.',
     eachOut: 'Each scan takes out 1 package.',
     loading: 'Looking up…', pending: 'To classify — offline', typeName: 'Type the name',
@@ -93,24 +94,6 @@ type Props = {
   onHouse: (house: ApiHouse) => void
 }
 
-/** Um bip curto (S2: só para leitura nova ou somada). */
-function beep(ctxRef: { current: AudioContext | null }) {
-  try {
-    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-    if (!Ctx) return
-    const ctx = ctxRef.current ?? new Ctx()
-    ctxRef.current = ctx
-    const o = ctx.createOscillator()
-    const g = ctx.createGain()
-    o.frequency.value = 1320
-    g.gain.value = 0.08
-    o.connect(g).connect(ctx.destination)
-    o.start()
-    o.stop(ctx.currentTime + 0.08)
-  } catch { /* sem som, segue */ }
-  try { navigator.vibrate?.(40) } catch { /* iPhone não vibra pela web */ }
-}
-
 export default function ScannerSheet({ lang, house, onClose, onHouse }: Props) {
   const t = T[lang]
   const [mode, setMode] = useState<Mode>('in')
@@ -131,13 +114,15 @@ export default function ScannerSheet({ lang, house, onClose, onHouse }: Props) {
   const linesRef = useRef(lines)
   linesRef.current = lines
   const cacheRef = useRef<DeviceCache>({})
-  const audioRef = useRef<AudioContext | null>(null)
+  const [hit, setHit] = useState<{ n: number; more: boolean } | null>(null)
   const inflight = useRef(new Set<string>())
 
   const places = useMemo(() => placeOptions(house, t.home), [house, t.home])
   const placeName = useCallback((id: string) => places.find(p => p.id === id)?.label ?? '', [places])
 
   /* ── Memória do aparelho ── */
+  useEffect(() => () => disposeScanFeedback(), [])
+
   useEffect(() => {
     try { cacheRef.current = parseDeviceCache(localStorage.getItem(deviceCacheKey(house.me))) } catch { cacheRef.current = {} }
   }, [house.me])
@@ -198,7 +183,10 @@ export default function ScannerSheet({ lang, house, onClose, onHouse }: Props) {
     linesRef.current = r.lines
     setLines(r.lines)
     setNotice(null)
-    beep(audioRef)
+    scanFeedback()
+    const n = Date.now()
+    setHit({ n, more: r.outcome === 'MORE' })
+    setTimeout(() => setHit(h => (h && h.n === n ? null : h)), 1000)
     setFlashCode(r.code)
     setTimeout(() => setFlashCode(c => (c === r.code ? null : c)), 700)
     if (r.outcome === 'NEW' && r.code) void resolve(r.code, format)
@@ -401,7 +389,7 @@ export default function ScannerSheet({ lang, house, onClose, onHouse }: Props) {
   const pickerLine = picker ? lines.find(l => l.code === picker) ?? null : null
 
   return (
-    <div className="sc" role="dialog" aria-modal="true" aria-label={`${t.title} — ${mode === 'in' ? t.in : t.out}`}>
+    <div className="sc" onPointerDown={primeScanAudio} onTouchEnd={primeScanAudio} role="dialog" aria-modal="true" aria-label={`${t.title} — ${mode === 'in' ? t.in : t.out}`}>
       <header className="sc-head" onPointerDown={onHeadDown} onPointerUp={onHeadUp} onPointerCancel={() => { drag.current = null }}>
         <span className="sc-grabber" aria-hidden />
         <div className="sc-head-row">
@@ -420,11 +408,12 @@ export default function ScannerSheet({ lang, house, onClose, onHouse }: Props) {
       </header>
 
       <div className="sc-body">
-        <div className="sc-cam">
+        <div className={`sc-cam${hit ? ' hit' : ''}`}>
           {cameraOff
             ? <p className="sc-cam-off" role="alert">{t.cameraOff}</p>
             : <ScanCamera onRead={(txt, fmt) => { onRead(txt, fmt) }} onError={() => setCameraOff(true)} onTorch={fn => setTorch(() => fn)} />}
-          {!cameraOff && <p className="sc-aim">{t.aim}</p>}
+          {!cameraOff && !hit && <p className="sc-aim">{t.aim}</p>}
+          {!cameraOff && hit && <p key={hit.n} className="sc-hit" aria-hidden="true">✓ {hit.more ? '+1' : t.hitLabel}</p>}
           {torch && !cameraOff && (
             <button type="button" className="sc-torch" aria-pressed={torchOn}
               onClick={() => { const v = !torchOn; setTorchOn(v); void torch(v).catch(() => setTorchOn(!v)) }}>🔦 {t.torch}</button>

@@ -1,5 +1,5 @@
 # SPEC — STOCK-ROOT-001: Scanner de produtos e curador da raiz
-Version: 1.5 | Status: **Ready** (aprovado pelo dono em 2026-11-30, D-247; v1.1 detalha §4.4 na ROOT-T02, D-248; v1.2 detalha §4.5 na ROOT-T03, D-249; v1.3 detalha §4.6 na ROOT-T04, D-250; v1.4 detalha §4.7 na ROOT-T05, D-251; v1.5 detalha §4.8 na ROOT-T06, D-252) | Author: Paulo Neto
+Version: 1.6 | Status: **Ready** (aprovado pelo dono em 2026-11-30, D-247; v1.1 detalha §4.4 na ROOT-T02, D-248; v1.2 detalha §4.5 na ROOT-T03, D-249; v1.3 detalha §4.6 na ROOT-T04, D-250; v1.4 detalha §4.7 na ROOT-T05, D-251; v1.5 detalha §4.8 na ROOT-T06, D-252; v1.6 reforça o aviso de leitura no iPhone, D-253) | Author: Paulo Neto
 Depende de: INVENTORY-001 (estoque único), HOUSEHOLD-PLAN-001 v1.6 (§3.3a raiz, §3.3b tipo e raiz na origem, D-P7, D-P9)
 
 > Regra 3: os edge cases estão aqui (§7) e não devem ser descobertos no código.
@@ -354,7 +354,11 @@ Em `lib/scan-cart.ts` (a lista, pura: o que cada leitura e cada toque fazem, com
 **Leitura.**
 - `html5-qrcode`, câmera traseira, só EAN-13, EAN-8, UPC-A e UPC-E.
 - Cada leitura passa por `normalizeGtin(texto, formato)`: inválida é ignorada **sem bip** (S3). Mesmo código em menos de **2 s** não conta (S2).
-- Leitura válida: bip curto, vibração quando o aparelho tem, e a linha pisca.
+- **Leitura válida tem de ser percebida sem olhar a lista** (v1.6, D-253: no teste do dono, o iPhone leu e ele continuou apontando porque nada avisou). Três sinais juntos:
+  - **na câmera:** a moldura fica verde com "✓ Lido" (ou "✓ +1" quando somou numa linha que já existia) por cerca de 1 s, e a linha da lista pisca;
+  - **bip:** o som é **liberado no toque que abre a folha** (o Safari do iPhone só toca áudio da web depois de um toque da pessoa; sem isso o bip fica mudo). Com o iPhone no silencioso, o Safari não toca, e a moldura e a vibração continuam avisando;
+  - **vibração curta:** pela API de vibração quando o aparelho tem (Android). O Safari do iPhone não tem essa API; ali a folha usa o toque leve do iOS 18 ou mais novo (o mesmo de ligar um interruptor). Em iOS mais antigo não há vibração pela web, e a moldura verde avisa.
+  - Leitura repetida em menos de 2 s, que não conta (S2), não dá nenhum desses sinais.
 - Lanterna só aparece quando a câmera suporta (o Safari do iPhone geralmente não).
 - Câmera negada ou indisponível → o campo "Digitar o código" fica em destaque com como liberar a câmera (S1). "Digitar o código" passa pelas mesmas regras; código inválido digitado mostra "Código inválido" (ao contrário da câmera, aqui alguém digitou).
 
