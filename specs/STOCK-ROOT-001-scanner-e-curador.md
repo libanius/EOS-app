@@ -1,5 +1,5 @@
 # SPEC — STOCK-ROOT-001: Scanner de produtos e curador da raiz
-Version: 1.0 | Status: **Ready** (aprovado pelo dono em 2026-11-30, D-247) | Author: Paulo Neto
+Version: 1.1 | Status: **Ready** (aprovado pelo dono em 2026-11-30, D-247; v1.1 detalha §4.4 na ROOT-T02, D-248) | Author: Paulo Neto
 Depende de: INVENTORY-001 (estoque único), HOUSEHOLD-PLAN-001 v1.6 (§3.3a raiz, §3.3b tipo e raiz na origem, D-P7, D-P9)
 
 > Regra 3: os edge cases estão aqui (§7) e não devem ser descobertos no código.
@@ -193,12 +193,40 @@ Respostas: 401 sem login; 422 código inválido (dígito verificador errado); 42
 
 ### 4.4 Funções puras (com teste)
 
-- `normalizeGtin(raw)` → 14 dígitos ou `null` (dígito verificador).
-- `resolveOrder(...)` → qual fonte responde, dada a casa, a memória e os bancos.
-- `readyToSave(result)` → regra de confiança + remédio (§3.7).
-- `entryQuantity(product, qty)` → quantidade e unidade do item do Estoque (peso, volume, unidades).
-- `exitTarget(holdings, code, root, locationId)` → item de onde sai, ou a pergunta "de onde saiu?".
-- `sharedUpdate(entry, choices)` → muda a entrada compartilhada só com 2 casas concordando.
+Todas em `lib/scan-rules.ts`, sem rede e sem banco (v1.1, D-248).
+
+- **`normalizeGtin(raw, format?)`** → 14 dígitos ou `null`.
+  - Aceita só dígitos (espaço e hífen são retirados); 8, 12, 13 ou 14 dígitos; completa com zeros à esquerda até 14.
+  - Confere o dígito verificador GS1 (módulo 10). Errado → `null` (S3). Só zeros → `null`.
+  - **UPC-E** (`format = 'UPC_E'`, 8 dígitos, começando com 0 ou 1) é **expandido para UPC-A** antes: a mesma lata impressa em UPC-E e em UPC-A tem de ser o mesmo código. Sem `format`, 8 dígitos são EAN-8.
+- **`resolveOrder({ code, household, shared, online })`** → o próximo passo da cadeia §3.6:
+  - escolha da casa → `HOUSEHOLD`; senão entrada do EOS → `SHARED`; senão, com rede → `LOOKUP` com os bancos na ordem **OFF → openFDA → UPCitemdb**; sem rede → `OFFLINE` ("a classificar", S8).
+  - **openFDA só entra na lista se o código for de remédio dos EUA** (UPC-A com sistema 3, ou seja, o código de 14 dígitos começa com `003`); para os demais, consultar seria gasto à toa.
+  - Depois dos bancos vem sempre o curador (§3.7); isso não é decisão desta função.
+- **`readyToSave(result)`** → `{ ready, reason? }`, com `reason` ∈ `NO_ROOT | MEDICINE | LOW_CONFIDENCE`:
+  - sem raiz → não pronto;
+  - **remédio** → pronto **só** se a raiz veio da **escolha desta casa** (§3.8: a confirmação de uma casa não vale para outra);
+  - escolha desta casa (`HOUSEHOLD`) ou escolha da pessoa agora (`PERSON`) → pronto;
+  - **memória do EOS (`SHARED`)** → pronto se `confidence ≥ 0,85` **ou** pelo menos 1 casa já confirmou (`confirmations ≥ 1`). Entrada do EOS com confiança baixa que ninguém confirmou **não** entra pronta em outra casa (Regra 4);
+  - curador (`CURATOR`) → pronto se `confidence ≥ 0,85`. Confiança ausente conta como baixa.
+- **`entryQuantity(product, qty)`** → `{ ok: true, quantity, unit, foodType }` ou `{ ok: false, needs }`. `qty` = embalagens, inteiro ≥ 1 (senão `needs: 'quantity'`).
+  - Raiz medida em **peso** (comida): embalagem em g, kg, lb ou oz (sinônimos aceitos) → `package_qty × qty` na unidade da embalagem; `foodType` só se for um de `FOOD_TYPES`, senão `null`. Sem peso, ou embalagem em volume (leite em L) → `needs: 'mass'` (S16).
+  - Raiz medida em **volume** (água, combustível): L ou gal ficam como vieram; **ml e cl viram L; fl oz vira L** (garrafa americana "16.9 fl oz"). Sem volume → `needs: 'volume'` (mesma regra da comida; v1.0 não dizia).
+  - **Dinheiro** não se escaneia → `needs: 'money'`.
+  - **Os demais** (contagem e `custom:`): `un`. Se a embalagem diz `N un` (pacote com 4 pilhas), conta `N × qty`; senão `qty`.
+  - Arredonda em 3 casas.
+- **`entryTarget(holdings, code, locationId, profileId)`** → o item onde a Entrada **soma** (§3.4): mesmo código, **exatamente** o mesmo lugar, mesma conta; senão `null` (cria item novo). Item sem código nunca soma por esta regra.
+- **`exitTarget({ holdings, locations, code, root, foodType, locationId, profileId })`** → `ITEM` (com `elsewhere` quando não está no lugar escolhido), `ASK` (opções), `CONFIRM_ROOT` (opções) ou `NONE` (S9). "O lugar" inclui os lugares dentro dele (a despensa está na Casa). Ordem:
+  1. Itens com o código no lugar. Entre eles, **prefere os que têm quantidade > 0**; desses, o **da própria conta** se for um só; se sobrar um, é ele; se sobrar mais de um → `ASK`.
+  2. Nenhum no lugar → itens com o código **na casa toda**, mesma escolha; um só → `ITEM` com `elsewhere`; mais → `ASK`.
+  3. Nenhum com o código → itens da **mesma raiz** (na comida, do mesmo `foodType` quando houver) → **sempre `CONFIRM_ROOT`**, mesmo com um só; os do lugar primeiro.
+  4. Nada → `NONE`.
+  - **Produto sem código (§3.10):** itens da raiz no lugar seguem a regra 1 (um só → `ITEM`); nenhum no lugar → regra 3.
+- **`applyExit(holding, take)`** → `{ quantity, removed, short }` na unidade do item: converte g/kg/lb/oz entre si e L/gal entre si (unidade nula conta como a da raiz, HOUSEHOLD-PLAN-001 v1.5); **nunca negativo**: tirar mais do que há zera e `short` diz quanto faltou (S10, "Saíram 3, havia 2"). Medidas que não se convertem → `null` (a linha pergunta a quantidade). A mesma conversão serve para somar na Entrada (`applyEntry`).
+- **`sharedUpdate(entry, choices)`** → `{ root_key, food_type, confirmations, changed }`. "Raiz" aqui é o par **(raiz, tipo de comida)**: corrigir feijão para arroz é mudar de raiz (S11).
+  - `confirmations` = quantas casas escolheram exatamente a raiz da entrada.
+  - A entrada **muda** para outra raiz só se **≥ 2 casas** a escolheram **e** ela tem **mais** casas do que a raiz atual. Empate não muda (quem chegou primeiro fica).
+  - O tipo de comida da nova raiz é o que essas casas escolheram; remédio continua remédio (a prontidão segue `readyToSave`).
 
 ---
 

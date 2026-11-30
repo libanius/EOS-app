@@ -1,5 +1,9 @@
 # 09 — Build Status
 
+## Operational handoff 2026-11-30 — ROOT-T02 (regras do scanner)
+
+Migração `stock_root` aplicada em produção (PR #48). Regras puras do scanner em `lib/scan-rules.ts` com 54 testes; o spec passa a v1.1 (§4.4 escrito por inteiro, D-248). Nada no app chama estas funções ainda. Próximo: ROOT-T03 (cadeia de resolução e clientes do Open Food Facts, openFDA e UPCitemdb).
+
 ## Operational handoff 2026-11-30 — ROOT-T01 (migração do scanner)
 
 Spec STOCK-ROOT-001 v1.0 Ready (D-247), desenho da folha do scanner aprovado pelo dono. Migração `20261130000000_stock_root.sql` (memória do EOS `product_codes`, escolhas da casa, `holdings.barcode`): **precisa de autorização do dono para ir à produção**; nada no app a usa ainda. Teste: `npm run test:root-sql`. Próximo: ROOT-T02 (funções puras).

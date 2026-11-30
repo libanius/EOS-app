@@ -1,6 +1,14 @@
 # 08 — Decisions Log
 
 
+## D-248 — Regras do scanner escritas por inteiro (2026-11-30)
+
+**Contexto**: na ROOT-T02, o §4.4 do STOCK-ROOT-001 v1.0 só nomeava as funções. Escrever o código exigiria decidir sozinho seis pontos que o spec não dizia.
+
+**Decisão** (spec v1.1 §4.4, Regra 4 antes do código): (1) UPC-E é expandido para UPC-A, para a mesma lata ser o mesmo código nos dois formatos; (2) openFDA só é consultado para código de remédio dos EUA (`003…`); (3) entrada da memória do EOS com confiança < 0,85 só entra pronta noutra casa se ao menos 1 casa a confirmou; (4) água sem volume pede o volume, como comida sem peso; pacote com N unidades conta N; (5) Saída prefere item com quantidade e o da própria conta, "o lugar" inclui os de dentro, e por raiz sempre confirma; (6) a memória compartilhada só troca de raiz (par raiz + tipo de comida) com ≥ 2 casas e mais casas que a atual; empate não muda.
+
+---
+
 ## D-247 — Scanner de produtos e curador da raiz (2026-11-30)
 
 **Contexto**: o dono quer registrar o Estoque escaneando o código de barras na entrada e na saída, com duas marcas do mesmo produto contando como a mesma coisa (a raiz).
