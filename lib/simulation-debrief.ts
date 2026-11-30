@@ -211,9 +211,11 @@ export function buildDebrief(input: DebriefInput): Debrief {
       detail: pt
         ? `O cenário exigia ${required} dias. Com ${formatGallons(water)} ${GALLON_SHORT} para ${people} pessoa(s), a água durava ${waterDays.toFixed(1)} dias.`
         : `The scenario demanded ${required} days. With ${formatGallons(water)} ${GALLON_SHORT} for ${people} person(s), water lasted ${waterDays.toFixed(1)} days.`,
+      // O item do Plano é ligado ao Estoque: guarda o TOTAL que o cenário pede,
+      // não o que faltou — senão a água que já existe cobriria a falta (Codex P1, PR #47).
       task: {
         name: pt ? 'Água potável armazenada' : 'Stored drinking water',
-        quantity: missing,
+        quantity: round(waterNeeded),
         unit: 'L',
         tier: 'ESSENTIAL',
         root: 'agua', action: action(input, 'resource'),
@@ -231,10 +233,13 @@ export function buildDebrief(input: DebriefInput): Debrief {
       detail: pt
         ? `Havia comida para ${foodDays.toFixed(1)} dias e o cenário exigia ${required}.`
         : `There was food for ${foodDays.toFixed(1)} days and the scenario demanded ${required}.`,
+      // Total que o cenário pede, em dias-pessoa — a unidade em que a casa
+      // informou comida. Comida em peso não se converte: a cobertura diz "não dá
+      // para medir", nunca "coberto" (Codex P1, PR #47).
       task: {
         name: pt ? 'Comida não perecível' : 'Non-perishable food',
-        quantity: missing,
-        unit: pt ? 'dias' : 'days',
+        quantity: Math.max(1, Math.ceil(required * people)),
+        unit: 'dia-pessoa',
         tier: 'ESSENTIAL',
         root: 'comida', action: action(input, 'resource'),
       },

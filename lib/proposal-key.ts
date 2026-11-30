@@ -72,9 +72,11 @@ const SINONIMOS: Record<string, string> = {
 
 /**
  * A unidade de um ITEM proposto, na língua do Estoque. O gerador escreve
- * "litros"/"unidade"; a raiz aceita "L"/"un". Unidade que a raiz não aceita
- * vira nula — e nula conta na unidade da raiz (§3.3, v1.5). Nunca troca a
- * unidade por outra medida (6 "litros" nunca vira 6 "gal").
+ * "litros"/"unidade"; a raiz aceita "L"/"un". Sinônimo reconhecido vira a
+ * unidade da raiz; qualquer outra unidade FICA COMO VEIO — a cobertura então
+ * diz "não dá para medir", nunca "coberto". Anular seria pior: nula conta na
+ * unidade da raiz (§3.3), e "3 dias" de comida virava "3 g" coberto por 3 g
+ * (Codex P1, PR #47). Nunca troca a medida: 6 "litros" nunca vira 6 "gal".
  */
 export function proposalUnit(resourceKey: string, unit: unknown): string | null {
   if (typeof unit !== 'string' || !unit.trim()) return null
@@ -84,5 +86,5 @@ export function proposalUnit(resourceKey: string, unit: unknown): string | null 
   const aceitas = unitsFor(resourceKey)
   if (aceitas.includes(raw)) return raw
   const norm = SINONIMOS[canonicalKey(raw).replace(/-/g, '')]
-  return norm && aceitas.includes(norm) ? norm : null
+  return norm && aceitas.includes(norm) ? norm : raw
 }

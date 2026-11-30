@@ -322,7 +322,8 @@ ALTER TABLE legacy_plan_reviews ENABLE ROW LEVEL SECURITY;
 
 - `kind` ausente = ITEM; `root` ausente, vazia ou fora do catálogo = sem raiz.
 - A função pura `proposalKey({ name, kind, root })` → `{ resourceKey, kind }` (§3.3b.4) é a única regra; `requirementRowFor` grava `kind` (só quando veio: escrita que não diz o tipo não mexe no gravado).
-- A unidade do ITEM passa por `proposalUnit`: o gerador escreve "litros"/"unidade", a raiz aceita "L"/"un". Sinônimo reconhecido vira a unidade da raiz; unidade de outra medida vira nula (e nula conta na unidade da raiz, §3.3). Nunca troca de medida: 6 "litros" nunca vira 6 "gal".
+- A unidade do ITEM passa por `proposalUnit`: o gerador escreve "litros"/"unidade", a raiz aceita "L"/"un". Sinônimo reconhecido vira a unidade da raiz; qualquer outra unidade fica como veio, e a cobertura diz "não dá para medir", nunca "coberto" (anular faria "3 dias" de comida virar 3 g, achado da revisão do PR #47). Nunca troca de medida: 6 "litros" nunca vira 6 "gal".
+- Item ligado ao Estoque guarda o **total** que a casa precisa, nunca o que faltou: o que já existe no Estoque cobriria a falta (Debrief: água em litros do cenário inteiro; comida em dias-pessoa).
 - A folha do Estoque lê os ITENS `custom:` não cobertos de `GET /api/plan` (já existe); nenhuma rota nova.
 
 ### 4.6 Funções puras (com teste)

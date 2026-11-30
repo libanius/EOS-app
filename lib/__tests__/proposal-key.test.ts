@@ -37,7 +37,10 @@ import { proposalUnit } from '@/lib/proposal-key'
 describe('proposalUnit', () => {
   it('"litros" na água vira L, nunca gal', () => expect(proposalUnit('agua', 'litros')).toBe('L'))
   it('"unidade" vira un', () => expect(proposalUnit('lanterna', 'unidade')).toBe('un'))
-  it('unidade de outra medida vira nula (conta na unidade da raiz)', () => expect(proposalUnit('agua', 'kg')).toBeNull())
+  it('unidade de outra medida fica como veio — nunca vira nula (Codex P1, PR #47)', () => {
+    expect(proposalUnit('agua', 'kg')).toBe('kg')
+    expect(proposalUnit('comida', 'dias')).toBe('dias')
+  })
   it('raiz própria guarda a unidade de quem escreveu', () => expect(proposalUnit('custom:corda', 'metros')).toBe('metros'))
   it('sem unidade → nula', () => expect(proposalUnit('pilhas', null)).toBeNull())
 })
@@ -64,4 +67,18 @@ describe('requirementRowFor grava o tipo só quando quem propõe deu (CA 23)', (
   const base = { canonical_key: 'pilhas', item_name: 'Pilhas', tier: 'ESSENTIAL' as const, quantity: 1, unit: null, acquired: false, kit_type: 'PILOT_RECOMMENDATION' }
   it('com kind', () => expect(requirementRowFor('p', { ...base, kind: 'ACTION' }, null)).toMatchObject({ kind: 'ACTION' }))
   it('sem kind não escreve o campo (não rebaixa o tipo gravado)', () => expect(requirementRowFor('p', base, null)).not.toHaveProperty('kind'))
+})
+
+import { coverRequirement } from '@/lib/coverage'
+describe('Debrief ligado ao Estoque (Codex P1, PR #47)', () => {
+  const locs = [{ id: 'casa', parentId: null, name: 'Casa', kind: 'HOME' as never, isDefault: true }]
+  const req = (q: number, unit: string | null, key: string) => ({ resourceKey: key, quantity: q, unit, locationScopeId: null, status: 'needed' as const })
+  it('água: 12 L pedidos com 10 L em casa é parcial, não coberto', () => {
+    const h = [{ locationId: 'casa', resourceKey: 'agua', label: 'Água', kind: 'CONSUMABLE' as const, quantity: 10, unit: 'L' }]
+    expect(coverRequirement(req(12, proposalUnit('agua', 'L'), 'agua'), h, locs, 'casa').status).toBe('partial')
+  })
+  it('comida em dias-pessoa contra comida em kg: não dá para medir, nunca coberto', () => {
+    const h = [{ locationId: 'casa', resourceKey: 'comida', label: 'Arroz', kind: 'CONSUMABLE' as const, quantity: 5, unit: 'kg' }]
+    expect(coverRequirement(req(9, proposalUnit('comida', 'dia-pessoa'), 'comida'), h, locs, 'casa').status).toBe('unknown')
+  })
 })
