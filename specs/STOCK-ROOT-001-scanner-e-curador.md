@@ -1,5 +1,5 @@
 # SPEC — STOCK-ROOT-001: Scanner de produtos e curador da raiz
-Version: 1.3 | Status: **Ready** (aprovado pelo dono em 2026-11-30, D-247; v1.1 detalha §4.4 na ROOT-T02, D-248; v1.2 detalha §4.5 na ROOT-T03, D-249; v1.3 detalha §4.6 na ROOT-T04, D-250) | Author: Paulo Neto
+Version: 1.4 | Status: **Ready** (aprovado pelo dono em 2026-11-30, D-247; v1.1 detalha §4.4 na ROOT-T02, D-248; v1.2 detalha §4.5 na ROOT-T03, D-249; v1.3 detalha §4.6 na ROOT-T04, D-250; v1.4 detalha §4.7 na ROOT-T05, D-251) | Author: Paulo Neto
 Depende de: INVENTORY-001 (estoque único), HOUSEHOLD-PLAN-001 v1.6 (§3.3a raiz, §3.3b tipo e raiz na origem, D-P7, D-P9)
 
 > Regra 3: os edge cases estão aqui (§7) e não devem ser descobertos no código.
@@ -180,7 +180,7 @@ CREATE INDEX IF NOT EXISTS holdings_barcode_idx ON holdings (barcode) WHERE barc
 | Rota | Faz |
 |---|---|
 | `POST /api/scan/resolve` `{ code, format?, name? }` | Roda a cadeia §3.6 e devolve o produto, a raiz, se está pronto e as opções (formato em §4.6). `format` é o que o leitor informou (só `UPC_E` muda algo, §4.4); `name` é a resposta da pessoa a "qual o nome?" (S6). Limite por conta (rate limit) para não esgotar os bancos públicos. |
-| `POST /api/scan/commit` `{ mode: 'in'|'out', locationId, lines: [{ code, root, qty, food_type?, chosenHoldingId? }] }` | Grava entradas/saídas no Estoque **dentro de `withStockWrite`** (trava da casa), grava as escolhas da casa e as confirmações. Devolve o que gravou e o que ficou pendente. |
+| `POST /api/scan/commit` `{ mode: 'in'|'out', locationId?, lines: [...] }` | Grava entradas/saídas no Estoque **dentro de `withStockWrite`** (trava da casa), grava as escolhas da casa e as confirmações. Devolve o que gravou e o que ficou pendente (formato em §4.7). |
 | `POST /api/scan/curate-name` `{ label }` | O curador para nome livre (§3.9). |
 | `GET /api/scan/search?q=&more=0|1` | Busca por nome (§3.10): catálogo + memória do EOS; com `more=1`, também os bancos abertos. Limite por conta. |
 
@@ -301,6 +301,50 @@ Em `lib/scan-curator.ts` (pedido ao modelo e conferência da resposta), `lib/sca
 ```
 `READY` ou `CONFIRM` vêm de `readyToSave` (§4.4): o recém-classificado conta como `CURATOR`. `options` tem a raiz atual primeiro e no máximo 3 (o cliente põe "Outra"). Rótulo de raiz própria = o nome genérico, ou as palavras da chave.
 
+### 4.7 Gravar a lista: `POST /api/scan/commit` (v1.4, D-251)
+
+Em `lib/scan-commit.ts` (o plano, puro: o que gravar para cada linha) e `app/api/scan/commit/route.ts` (executa o plano dentro de `withStockWrite`). O servidor **não confia no cliente** para o que é perigoso: relê o produto na memória do EOS, recalcula se a linha está pronta e confere o Estoque depois da trava.
+
+**Pedido.** `{ mode: 'in' | 'out', locationId?, lines }`, de 1 a **50 linhas**. `locationId` ausente = a Casa de quem grava (`defaultHomeOf`); fora da casa → 403. Cada linha:
+- `code` (ou `null` para produto sem código, §3.10), `root`, `food_type?`, `qty` (embalagens, inteiro de 1 a **99**);
+- `confirmed` — a pessoa confirmou o que é (tocou numa opção, ou "Confirme o que é");
+- Entrada: `name` e `brand?` (usados só quando o código não está na memória do EOS, ou não há código), `size?` (`{ qty, unit }` por embalagem, quando a linha pediu o peso ou o volume);
+- Saída: `holdingId?` (a resposta a "De onde saiu?"), `amount?` (`{ qty, unit }`, quando a linha pediu quanto saiu).
+
+**Limite:** 30 gravações por minuto por conta (429). Login (401) e corpo (400/422) como as outras rotas do Estoque.
+
+**Para cada linha de Entrada:**
+1. **Raiz** conferida com `checkRoot` (§4.6): inválida → pendente `INVALID`.
+2. **Tipo de comida** (raiz `comida`): o da linha; senão o da **escolha desta casa**; senão o da memória do EOS; senão `outro`. A correção da casa vale antes da memória de todos (§3.6, §3.8), também na Saída.
+3. **Produto:** com código, o da memória do EOS. **Sem entrada lá** (o curador falhou e a pessoa escolheu a raiz), cria a entrada com `name` (1 a 120 caracteres; sem nome → `INVALID`), `source: PERSON`, `confidence` nula. Sem código: nome, marca e tamanho da linha.
+4. **Pronta?** `readyToSave` (§4.4) com o que o servidor sabe, não com o que o cliente diz:
+   - escolha desta casa igual à raiz → `HOUSEHOLD`;
+   - raiz igual à do EOS → `SHARED`;
+   - raiz diferente (a pessoa trocou) ou produto sem código → `PERSON`;
+   - remédio = o da memória do EOS **ou** raiz `remedios-reserva`.
+   Não pronta e sem `confirmed` → pendente `NEEDS_CONFIRM` (CA 5, CA 6). Com `confirmed`, grava.
+5. **Quantidade:** `entryQuantity` (§4.4) com o tamanho da embalagem (o `size` da linha vence o do banco). Faltou peso ou volume → pendente `NEEDS_SIZE` com `needs`.
+6. **Onde:** `entryTarget` (mesmo código, mesmo lugar, mesma conta) → **soma** com `applyEntry`; medidas que não se convertem → cria item novo. Senão **cria** o item: dono = quem grava; nome = nome do produto (até 80 caracteres); `brand`; `barcode`; `food_type`; `kind` e categoria do catálogo (`categoryOf`, como a folha Novo item); `provenance: MANUAL` com `provenance_ref: 'scanner'` (a pessoa registrou; nenhuma migração para uma origem nova).
+7. **Escolha da casa e memória do EOS** (só na Entrada e só com código): grava ou troca `household_product_choices` da casa (raiz, tipo, quem decidiu). **Depois** de gravar a escolha, relê a entrada do EOS e **todas** as escolhas daquele código, recalcula com `sharedUpdate` (§4.4) e grava raiz, tipo e `confirmations` se mudaram, **com conferência de versão** (`updated_at`): se outra casa mudou a entrada no meio, relê e recalcula, até 3 vezes. Assim duas casas gravando o mesmo código ao mesmo tempo nunca perdem uma a escolha da outra (as travas do Estoque são por conta e não protegem casas diferentes). Se as 3 tentativas falharem, a escolha da casa fica gravada, o erro vai para o registro, e a próxima gravação daquele código recalcula.
+
+**Para cada linha de Saída:**
+1. `holdingId` informado: tem de ser item da casa **com o mesmo código ou da mesma raiz**; senão → 403.
+2. Sem `holdingId`: `exitTarget` (§4.4) no Estoque relido depois da trava. `ITEM` → sai dele; `ASK` / `CONFIRM_ROOT` → pendente com as `options`; `NONE` → pendente `NONE` (S9).
+3. **Quanto:** `amount` da linha; senão a embalagem pela memória do EOS × `qty` (`entryQuantity`); senão, com item em unidades, `qty un`. Nada disso → pendente `NEEDS_AMOUNT`.
+4. `applyExit`: grava a nova quantidade (nunca negativa; o item fica com 0, §3.5) e devolve `short` (S10). Medidas que não se convertem → pendente `NEEDS_AMOUNT`.
+5. Saída não grava escolha da casa nem mexe na memória do EOS.
+
+**Trava:** Entrada trava a conta de quem grava; Saída trava todas as contas da casa (pode sair de item de outra conta, INVENTORY-001 D-I5). Linhas são gravadas em ordem; uma linha pendente não impede as outras (CA 11).
+
+**Resposta (200):**
+```
+{ written: Array<{ index, action: 'CREATED' | 'ADDED' | 'REMOVED', holdingId, quantity, unit, short? }>,
+  pending: Array<{ index, reason: 'INVALID' | 'NEEDS_CONFIRM' | 'NEEDS_SIZE' | 'ASK' | 'CONFIRM_ROOT' | 'NONE' | 'NEEDS_AMOUNT',
+                   needs?: 'mass' | 'volume' | 'money' | 'quantity', options?: Array<{ holdingId, label, locationId, quantity, unit }> }>,
+  house }
+```
+`index` é a posição da linha no pedido; o cliente mantém as pendentes na folha.
+
 ---
 
 ## 5. Regras de Negócio
@@ -397,7 +441,7 @@ Em `lib/scan-curator.ts` (pedido ao modelo e conferência da resposta), `lib/sca
 | ROOT-T02 | Funções puras (§4.4) com testes |
 | ROOT-T03 | Cadeia de resolução e clientes dos bancos (OFF, openFDA, UPCitemdb) com cache e limites (§4.5) |
 | ROOT-T04 | Curador (prompt, validação da raiz, confiança, remédio) e a rota `POST /api/scan/resolve`, que grava o resultado na memória do EOS (§4.6) |
-| ROOT-T05 | `POST /api/scan/commit` (entrada e saída dentro de `withStockWrite`) |
+| ROOT-T05 | `POST /api/scan/commit` (entrada e saída dentro de `withStockWrite`) (§4.7) |
 | ROOT-T06 | Folha do scanner (§3.2–3.5) com `html5-qrcode` |
 | ROOT-T07 | Curador para nome livre na folha Novo item (§3.9) e busca por nome no scanner (§3.10) |
 | ROOT-T08 | Conferência no iPhone do dono: compra real de mercado, entrada e saída |

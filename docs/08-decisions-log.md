@@ -1,6 +1,14 @@
 # 08 — Decisions Log
 
 
+## D-251 — Gravar a lista: o servidor confere tudo e a Entrada não pede migração (2026-11-30)
+
+**Contexto**: na ROOT-T05, o spec dizia o pedido de `/api/scan/commit` em uma linha. Faltava dizer em quem confiar, o que fazer com código que a memória do EOS não tem, como marcar a origem do item e o que fazer com uma linha que não dá para gravar.
+
+**Decisão** (spec v1.4 §4.7, Regra 4 antes do código): o servidor relê o produto na memória do EOS e recalcula se a linha está pronta (remédio e confiança baixa só gravam com `confirmed` da pessoa); o cliente não decide isso. Código fora da memória do EOS (curador falhou e a pessoa escolheu) cria a entrada com origem `PERSON`. Item criado pelo scanner usa `provenance MANUAL` com `provenance_ref 'scanner'`: foi a pessoa que registrou, e assim não precisa de migração para uma origem nova. Escolha da casa e recálculo da memória do EOS só na Entrada; o recálculo relê tudo depois de gravar a escolha e grava com conferência de versão (`updated_at`, até 3 tentativas), porque as travas do Estoque são por conta e não protegem duas casas gravando o mesmo código. Tipo de comida: o da linha, senão o da escolha da casa, senão o do EOS. Linha que não dá para gravar volta pendente com o motivo e não impede as outras. Saída trava todas as contas da casa (pode sair de item de outra conta, D-I5). Limites: 50 linhas por pedido, 99 embalagens por linha, 30 gravações por minuto.
+
+---
+
 ## D-250 — O curador sugere, o servidor decide; a memória do EOS não se sobrescreve (2026-11-30)
 
 **Contexto**: na ROOT-T04, o spec dizia o que o curador devolve, mas não como o servidor confere, quando grava na memória compartilhada, o que acontece se o modelo falha, nem como a pessoa responde "qual o nome?".
