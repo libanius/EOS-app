@@ -229,3 +229,34 @@ describe('retrato da saída (§3.7, E11, CA 11)', () => {
     expect(departureSnapshot(items, locs, DANI).map(i => i.id)).not.toContain('agua-paulo')
   })
 })
+
+describe('item sem unidade conta na unidade da raiz (§3.3, achado da HPLAN-T09)', () => {
+  it('Loratadine do Paulo (unit nula) é coberta pelos remédios da casa em "un" — os dados de produção de 2026-11-29', () => {
+    const p = plan(
+      [row({ resourceKey: 'remedios-reserva', quantity: 1, status: 'met' }), row({ resourceKey: 'pilhas', quantity: 1 })],
+      [hold('remedios-reserva', 1, 'casa-paulo', 'CONSUMABLE', 'un'), hold('remedios-reserva', 1, 'casa-paulo', 'CONSUMABLE', 'un')],
+    )
+    const lor = p.items.find(i => i.resourceKey === 'remedios-reserva')
+    expect(lor?.coverage?.state).toBe('covered')
+    expect(lor?.status).toBe('met')
+    expect(p.pct).toBe(50)
+  })
+
+  it('o mesmo resultado para as três contas (CA 1)', () => {
+    const rows = [row({ resourceKey: 'remedios-reserva', quantity: 1 })]
+    const h = [hold('remedios-reserva', 1, 'casa-paulo', 'CONSUMABLE', 'un')]
+    const [a, b, c] = [PAULO, DANI, PAOLA].map(me => plan(rows, h, me))
+    expect([a.pct, b.pct, c.pct]).toEqual([100, 100, 100])
+  })
+
+  it('item do Estoque sem unidade também conta na unidade da raiz', () => {
+    const p = plan([row({ resourceKey: 'pilhas', quantity: 2, unit: 'un' })], [hold('pilhas', 2, 'casa-dani', 'CONSUMABLE', null)])
+    expect(p.items[0].coverage?.state).toBe('covered')
+  })
+
+  it('unidade de outra medida continua sem conversão (unknown), nunca vira coberto', () => {
+    const p = plan([row({ resourceKey: 'agua', quantity: 10, unit: 'L' })], [hold('agua', 50, 'casa-dani', 'CONSUMABLE', 'kg')])
+    expect(p.items[0].coverage?.state).toBe('unknown')
+    expect(p.items[0].status).toBe('needed')
+  })
+})

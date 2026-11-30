@@ -1,5 +1,5 @@
 # SPEC — HOUSEHOLD-PLAN-001: O Plano é da casa
-Version: 1.4 | Status: **Ready** (aprovado pelo dono em 2026-11-28, D-243; v1.1 aprovada em 2026-11-29: ligação pela raiz, §3.3a, D-P7; v1.2: §11 — `/api/checklist` muda junto com as escritas; v1.3: §4.3a — onde cada escrita grava, achados da HPLAN-T06; v1.4 aprovada em 2026-11-29: §3.8a e §4.7 — como a revisão do plano antigo grava, achados da HPLAN-T08, D-P8) | Author: Paulo Neto
+Version: 1.5 | Status: **Ready** (aprovado pelo dono em 2026-11-28, D-243; v1.1 aprovada em 2026-11-29: ligação pela raiz, §3.3a, D-P7; v1.2: §11 — `/api/checklist` muda junto com as escritas; v1.3: §4.3a — onde cada escrita grava, achados da HPLAN-T06; v1.4 aprovada em 2026-11-29: §3.8a e §4.7 — como a revisão do plano antigo grava, achados da HPLAN-T08, D-P8; v1.5: §3.3 — item sem unidade conta na unidade da raiz, achado da HPLAN-T09) | Author: Paulo Neto
 Depende de: INVENTORY-001 (estoque único), SIGNAL-002 (Ready), docs/12 (Círculos), docs/37 §15–§19 e §28
 
 > Regra 3: os edge cases estão aqui (§7) e não devem ser descobertos no código.
@@ -93,6 +93,7 @@ Exemplo do dono — usina solar básica:
 - Cobertura `partial` (2 de 3 lanternas) mostra "2 de 3" e **não** conta como feito.
 - Se o item sai do Estoque (consumido, apagado, levado por quem saiu), o ITEM volta a `needed` sozinho.
 - "Tenho" no Sinal (SIGNAL-002) e "Já tenho" no Plano **criam o item no Estoque** em vez de só mudar o status (docs/11: "quando `met` for derivado, a folha do Sinal passa a criar o holding"). Quem não informa quantidade grava 1 unidade.
+- (v1.5, achado da HPLAN-T09) **Sem unidade, conta na unidade da raiz** — a mesma que o "Tenho" grava. Vale para a linha do Plano e para o item do Estoque. Nos dados de 2026-11-29 a Loratadine do Paulo (sem unidade) e os remédios da casa (`un`) davam "não dá para medir", e o Plano da casa aparecia em 0% com o remédio em casa. Unidades de medidas diferentes (litros × quilos) continuam sem conversão e nunca contam como coberto.
 - `not_applicable` continua sendo decisão manual (de Admin/Editor, §3.4) e tira o item do denominador.
 
 ### 3.3a A ligação Plano ↔ Estoque é a **raiz** (v1.1, D-P7)

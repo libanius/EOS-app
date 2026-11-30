@@ -1,5 +1,9 @@
 # 09 — Build Status
 
+## Operational handoff 2026-11-29 — HPLAN-T09 (conferência nas três contas)
+
+Plano da casa recalculado com os dados de produção para Paulo, Daniela e Paola: o mesmo nas três. Achado e corrigido: item sem unidade contra estoque em `un` dava "não medido" e o `pct` ficava 0%; agora conta na unidade da raiz (spec v1.5). Depois do deploy, o World das três contas passa a ler 50%. Próximo: HPLAN-T10 (Pilot e EDU propõem ITENS com a raiz do catálogo).
+
 ## Operational handoff 2026-11-29 — HPLAN-T08 (revisar plano antigo)
 
 O Admin vê "Revisar plano antigo · N" em Preparação › O que falta quando há linhas de `checklists` dele fora do Plano da casa. Cada linha: trazer (Item com raiz, ou Ação) ou descartar; a decisão fica em `legacy_plan_reviews` e não volta. **A migração `20261129010000_legacy_plan_reviews.sql` precisa ser aplicada em produção antes do deploy** — sem ela a entrada não aparece (a rota responde 500 e a tela some com a seção). Próximo: HPLAN-T09 (conferência nas três contas).
