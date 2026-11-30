@@ -1,5 +1,5 @@
 # SPEC — STOCK-ROOT-001: Scanner de produtos e curador da raiz
-Version: 0.1 | Status: **Draft** (aguardando revisão do dono) | Author: Paulo Neto
+Version: 1.0 | Status: **Ready** (aprovado pelo dono em 2026-11-30, D-247) | Author: Paulo Neto
 Depende de: INVENTORY-001 (estoque único), HOUSEHOLD-PLAN-001 v1.6 (§3.3a raiz, §3.3b tipo e raiz na origem, D-P7, D-P9)
 
 > Regra 3: os edge cases estão aqui (§7) e não devem ser descobertos no código.
@@ -35,6 +35,9 @@ Registrar o Estoque hoje é digitar: nome, quantidade, unidade, lugar. Depois de
 | D-S3 | Saída: tira 1 direto ou pergunta? | **Tira 1 direto**, com o número editável na lista antes de concluir. |
 | D-S4 | Para onde vai o que entra? | **Casa** por padrão; o lugar (mochila, carro) é trocável no topo da folha, antes ou durante a leitura. |
 | D-S5 | A memória código → produto é de quem? | **Compartilhada entre todas as famílias do EOS**, guardando só código, produto e raiz — nunca quem escaneou, quanto tem ou onde mora. |
+| D-S6 | Quando o curador grava sozinho? | Com **confiança ≥ 0,85** e não sendo remédio. Abaixo disso, pergunta. |
+| D-S7 | Foto do produto? | **Só comida, do Open Food Facts**, guardando apenas o **link** (nunca cópia do arquivo) e com o crédito visível ("Foto: Open Food Facts", CC BY-SA). UPCitemdb (fotos de lojas, licença não aberta) e openFDA (sem foto): **ícone do tipo de item**, como o Estoque já faz. Sem rede: ícone, ou a foto se já estiver no cache do aparelho. |
+| D-S8 | Produto sem código de barras? | **Buscar pelo nome** dentro do scanner: catálogo → memória do EOS → "Buscar mais" nos bancos abertos → "Usar este nome" pelo curador (§3.10). |
 
 ---
 
@@ -51,7 +54,7 @@ Registrar o Estoque hoje é digitar: nome, quantidade, unidade, lugar. Depois de
 1. **Topo:** `Entrada | Saída` (começa em Entrada), o **lugar** ("Casa ▾") e o X.
 2. **Câmera** ocupando a maior parte da tela, com a moldura do código e o botão da **lanterna** do celular.
 3. **A cada leitura:** bip curto + vibração; o produto entra na **lista** embaixo.
-4. **Lista:** uma linha por produto lido — nome, marca, a raiz em que ele conta ("→ Comida não perecível · feijão"), quantidade com −/+. Ler o mesmo código de novo soma 1 na mesma linha.
+4. **Lista:** uma linha por produto lido — a foto (D-S7) ou o ícone do tipo, nome, marca, a raiz em que ele conta ("→ Comida não perecível · feijão"), quantidade com −/+. Ler o mesmo código de novo soma 1 na mesma linha.
 5. **Rodapé:** "Concluir (N)" grava tudo; "Digitar o código" e **"Sem código? Buscar pelo nome"** (§3.10), que põe o produto achado na mesma lista.
 
 Botões com 56 px e texto de 17 px no mínimo (mesma regra do HOUSEHOLD-PLAN-001 §6).
@@ -144,6 +147,8 @@ CREATE TABLE IF NOT EXISTS product_codes (
   generic_name    text,                             -- "feijão enlatado"
   food_type       text,                             -- só comida (FOOD_TYPES)
   is_medicine     boolean NOT NULL DEFAULT false,
+  image_url       text,                             -- só Open Food Facts (D-S7): link, nunca cópia
+  image_credit    text,                             -- "Open Food Facts (CC BY-SA)"
   source          text NOT NULL CHECK (source IN ('OFF','OPENFDA','UPCITEMDB','CURATOR','PERSON')),
   confidence      numeric CHECK (confidence BETWEEN 0 AND 1),
   confirmations   integer NOT NULL DEFAULT 0,
@@ -262,13 +267,14 @@ Respostas: 401 sem login; 422 código inválido (dígito verificador errado); 42
 13. Funciona no Safari do iPhone (leitura de EAN-13 e UPC-A).
 14. A migração roda duas vezes sem erro, com RLS ligada e sem policy em `product_codes` e `household_product_choices`.
 15. Buscar pelo nome mostra catálogo e memória do EOS sem rede; tocar num resultado põe o produto no carrinho com raiz e embalagem; "Usar este nome" passa pelo curador.
+16. Foto aparece só para produto do Open Food Facts, como link, com "Foto: Open Food Facts" visível no detalhe; nenhum arquivo de imagem é copiado para o servidor do EOS; os demais mostram o ícone do tipo.
 
 ---
 
-## 9. Perguntas em aberto (para o dono)
+## 9. Perguntas do dono (respondidas em 2026-11-30)
 
-- **P1.** O limite de confiança de 0,85 está bom para começar? (Mais alto = pergunta mais; mais baixo = erra mais.)
-- **P2.** A memória do EOS pode guardar a **foto** do produto que o banco aberto devolve (para a lista ficar visual), ou só texto?
+- **P1.** Limite de confiança → **0,85** (D-S6).
+- **P2.** Foto → **só comida, link do Open Food Facts com crédito** (D-S7).
 
 ---
 

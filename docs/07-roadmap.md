@@ -494,6 +494,19 @@ segunda conta de prontidão.*
 | HPLAN-T09 | Conferência nas três contas da casa do dono; critérios 1–18 | ✅ CODE COMPLETE | 2026-11-29 — dono conferiu as telas ("tudo parece ok"); o agente recalculou o Plano da casa com os dados de produção (só leitura) e a mesma `housePlan` para Paulo (Admin), Daniela (Editor) e Paola (Viewer): **mesmos itens e mesmo `pct` nas três** (CA 1). **Achado:** o `pct` era **0%** nas três — a Loratadine (linha sem unidade) contra os remédios da casa em `un` dava `unknown`, desde que o "feito" passou a ser derivado (T06). Corrigido (spec v1.5 §3.3): sem unidade conta na unidade da raiz, dos dois lados; agora 50% (Loratadine coberta, pilhas faltando). CA 3–18 cobertos pelos testes das T01–T08 (nenhuma escrita de teste em produção). Plano antigo: 13 linhas aguardando a revisão do Paulo. 4 testes novos (992 no total). |
 | HPLAN-T10 | As cinco portas mandam tipo e raiz; "isto cobre aquele item" no registro da compra | ✅ CODE COMPLETE | 2026-11-30 — spec v1.6 (§3.3b, §4.8, D-P9/D-246). Achado: Pilot, EDU, Alertas, Debrief e gerador de kit gravavam tudo como ITEM com a chave do nome. `lib/proposal-key.ts`: `proposalKey` (AÇÃO → chave do nome; ITEM → raiz do catálogo, nome idêntico sem acento/maiúscula/plural, ou `custom:`), `proposalUnit` ("litros" → L, nunca troca de medida), `rootListForPrompt`. Pilot e EDU pedem `root` da lista ao modelo (raiz fora da lista não passa); gerador de kit também; Debrief declara a raiz no código; Alertas mandam ITEM. `requirementRowFor` grava `kind`. Estoque: "Isto cobre um item do Plano?" com os ITENS `custom:` ainda não cobertos (`planCoverOptions`). 33 testes novos (1025 no total); achados do Codex no PR #47: Debrief guarda o total do cenário (não o que faltou) e unidade desconhecida fica como veio (nunca anulada). O curador por LLM com código de barras é o STOCK-ROOT-001, spec futuro. |
 
+### STOCK-ROOT-001 — Scanner de produtos e curador da raiz (spec v1.0 Ready, D-247)
+
+| Task | Entrega | Status | Notas |
+|---|---|---|---|
+| ROOT-T01 | Migração `product_codes`, `household_product_choices`, `holdings.barcode` + teste SQL + docs 06/37 | NEXT | |
+| ROOT-T02 | Funções puras (§4.4) com testes | PENDING | |
+| ROOT-T03 | Cadeia de resolução e clientes dos bancos (OFF, openFDA, UPCitemdb) com cache e limites | PENDING | |
+| ROOT-T04 | Curador (prompt, validação da raiz, confiança, remédio) | PENDING | |
+| ROOT-T05 | `POST /api/scan/commit` (entrada e saída em `withStockWrite`) | PENDING | |
+| ROOT-T06 | Folha do scanner com `html5-qrcode` | PENDING | |
+| ROOT-T07 | Curador para nome livre e busca por nome | PENDING | |
+| ROOT-T08 | Conferência no iPhone do dono (compra real) | PENDING | |
+
 ## Marcar como tenho (SIGNAL-002)
 
 > Spec **Ready**: `specs/SIGNAL-002-marcar-como-tenho.md` (D-235, decisões do dono em 2026-11-07).
