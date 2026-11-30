@@ -1,6 +1,14 @@
 # 08 — Decisions Log
 
 
+## D-247 — Scanner de produtos e curador da raiz (2026-11-30)
+
+**Contexto**: o dono quer registrar o Estoque escaneando o código de barras na entrada e na saída, com duas marcas do mesmo produto contando como a mesma coisa (a raiz).
+
+**Decisão** (dono, spec STOCK-ROOT-001 v1.0): folha de tela cheia aberta pelo ícone do Estoque; leitura em sequência com carrinho e "Concluir"; Saída tira 1; lugar Casa por padrão. Código → memória da casa → memória do EOS (compartilhada, sem dado pessoal; muda só com 2 casas concordando) → Open Food Facts / openFDA / UPCitemdb → curador por IA (grava sozinho com confiança ≥ 0,85; remédio sempre confirma). Sem código: busca pelo nome. Foto só de comida, como link do Open Food Facts com crédito.
+
+---
+
 ## D-246 — Tipo e raiz vêm de quem propõe (2026-11-30)
 
 **Contexto**: na HPLAN-T10, as cinco portas do Plano (Pilot, EDU, Alertas, Debrief, gerador de kit) gravavam tudo como ITEM e com a chave do nome: ação do Pilot virava item que nunca fica feito, e item de nome livre nunca era coberto pelo Estoque.

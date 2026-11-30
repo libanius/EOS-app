@@ -1,5 +1,9 @@
 # 09 — Build Status
 
+## Operational handoff 2026-11-30 — ROOT-T01 (migração do scanner)
+
+Spec STOCK-ROOT-001 v1.0 Ready (D-247), desenho da folha do scanner aprovado pelo dono. Migração `20261130000000_stock_root.sql` (memória do EOS `product_codes`, escolhas da casa, `holdings.barcode`): **precisa de autorização do dono para ir à produção**; nada no app a usa ainda. Teste: `npm run test:root-sql`. Próximo: ROOT-T02 (funções puras).
+
 ## Operational handoff 2026-11-30 — HPLAN-T10 (tipo e raiz na origem)
 
 Pilot, EDU, Alertas, Debrief e gerador de kit passam a gravar `kind` e a raiz do Estoque (`lib/proposal-key.ts`). Na folha "Novo item" do Estoque aparece "Isto cobre um item do Plano?" quando a casa tem ITEM com raiz própria ainda não coberto. Linhas antigas não mudam. Nenhuma migração. Com isto, HOUSEHOLD-PLAN-001 (T01–T10) está completo; o próximo spec previsto é o STOCK-ROOT-001 (código de barras + curador por LLM).
