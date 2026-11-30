@@ -31,6 +31,7 @@ import {
 import PreparednessNav from '@/components/world-v2/PreparednessNav'
 import StockItemSheet, { type ItemPayload } from './StockItemSheet'
 import StockPlaceSheet, { type PlaceMode } from './StockPlaceSheet'
+import ScannerSheet from './ScannerSheet'
 import './stock.css'
 
 type Lang = 'pt' | 'en'
@@ -46,7 +47,7 @@ const T = {
     battery: 'Bateria (celular, power bank)', batteryNote: 'Não é item do estoque: é quanto de carga tem agora.',
     loadError: 'Não foi possível carregar o estoque. Tente de novo.', retry: 'Tentar de novo',
     saveError: 'Não foi possível gravar. Tente de novo.', saved: 'Salvo',
-    home: 'Casa',
+    home: 'Casa', scan: 'Escanear produtos',
   },
   en: {
     eyebrow: 'Preparedness', title: 'What I have', loading: 'Loading your stock…',
@@ -58,13 +59,14 @@ const T = {
     battery: 'Battery (phone, power bank)', batteryNote: 'Not a stock item: how much charge there is now.',
     loadError: 'Could not load your stock. Try again.', retry: 'Try again',
     saveError: 'Could not save. Try again.', saved: 'Saved',
-    home: 'Home',
+    home: 'Home', scan: 'Scan products',
   },
 }
 
 type Sheet =
   | { kind: 'item'; item: ApiItem | null; locationId: string }
   | { kind: 'place'; place: PlaceMode }
+  | { kind: 'scan' }
   | null
 
 /** Chama a API e devolve a casa nova, ou a mensagem de erro do servidor. */
@@ -237,9 +239,17 @@ export default function StockPage() {
   return (
     <main className="st">
       <div className="st-wrap">
-        <header className="st-head">
-          <p className="st-eyebrow">{t.eyebrow}</p>
-          <h1 className="st-title">{t.title}</h1>
+        <header className="st-head st-head-row">
+          <div>
+            <p className="st-eyebrow">{t.eyebrow}</p>
+            <h1 className="st-title">{t.title}</h1>
+          </div>
+          <button type="button" className="st-scan" aria-label={t.scan} title={t.scan} onClick={() => setSheet({ kind: 'scan' })}>
+            <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" />
+              <path d="M7 8v8M10 8v8M13 8v8M16 8v8" />
+            </svg>
+          </button>
         </header>
         <PreparednessNav />
 
@@ -287,7 +297,10 @@ export default function StockPage() {
 
       {sheet?.kind === 'item' && (
         <StockItemSheet lang={lang} house={house} item={sheet.item} defaultLocationId={sheet.locationId}
-          onClose={() => setSheet(null)} onSave={saveItem} onRemove={removeItem} />
+          onClose={() => setSheet(null)} onScan={() => setSheet({ kind: 'scan' })} onSave={saveItem} onRemove={removeItem} />
+      )}
+      {sheet?.kind === 'scan' && (
+        <ScannerSheet lang={lang} house={house} onClose={() => setSheet(null)} onHouse={setHouse} />
       )}
       {sheet?.kind === 'place' && (
         <StockPlaceSheet lang={lang} house={house} sheet={sheet.place} defaultParentId={myHomeId(house)}

@@ -1,5 +1,9 @@
 # 09 — Build Status
 
+## Operational handoff 2026-11-30 — ROOT-T06 (folha do scanner)
+
+O Estoque tem um ícone de scanner no topo e a folha Novo item tem "Escanear código de barras". A folha usa `/api/scan/resolve` e `/api/scan/commit` (ROOT-T04 e T05). É a primeira parte do scanner que aparece para quem usa o app. Conferida num navegador com dados de teste; falta a conferência no iPhone (ROOT-T08). Spec v1.5 §4.8 (D-252). Próximo: ROOT-T07 (busca pelo nome e curador do nome livre).
+
 ## Operational handoff 2026-11-30 — ROOT-T05 (`/api/scan/commit`)
 
 `POST /api/scan/commit` grava Entrada e Saída no Estoque (dentro de `withStockWrite`), a escolha da casa (`household_product_choices`) e a memória do EOS (`product_codes`). Itens do scanner têm `barcode` e `provenance_ref = 'scanner'`. `HouseItem` passou a trazer `barcode`. Nenhuma tela chama a rota ainda. Spec v1.4 §4.7 (D-251). Próximo: ROOT-T06 (a folha do scanner).

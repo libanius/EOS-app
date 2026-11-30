@@ -1,5 +1,5 @@
 # SPEC — STOCK-ROOT-001: Scanner de produtos e curador da raiz
-Version: 1.4 | Status: **Ready** (aprovado pelo dono em 2026-11-30, D-247; v1.1 detalha §4.4 na ROOT-T02, D-248; v1.2 detalha §4.5 na ROOT-T03, D-249; v1.3 detalha §4.6 na ROOT-T04, D-250; v1.4 detalha §4.7 na ROOT-T05, D-251) | Author: Paulo Neto
+Version: 1.5 | Status: **Ready** (aprovado pelo dono em 2026-11-30, D-247; v1.1 detalha §4.4 na ROOT-T02, D-248; v1.2 detalha §4.5 na ROOT-T03, D-249; v1.3 detalha §4.6 na ROOT-T04, D-250; v1.4 detalha §4.7 na ROOT-T05, D-251; v1.5 detalha §4.8 na ROOT-T06, D-252) | Author: Paulo Neto
 Depende de: INVENTORY-001 (estoque único), HOUSEHOLD-PLAN-001 v1.6 (§3.3a raiz, §3.3b tipo e raiz na origem, D-P7, D-P9)
 
 > Regra 3: os edge cases estão aqui (§7) e não devem ser descobertos no código.
@@ -345,6 +345,62 @@ Em `lib/scan-commit.ts` (o plano, puro: o que gravar para cada linha) e `app/api
 ```
 `index` é a posição da linha no pedido; o cliente mantém as pendentes na folha.
 
+### 4.8 A folha no aparelho (v1.5, D-252)
+
+Em `lib/scan-cart.ts` (a lista, pura: o que cada leitura e cada toque fazem, com testes) e `components/stock/ScannerSheet.tsx` (a tela). Segue o desenho aprovado (canvas "EOS — Folha do scanner de produtos": Entrada e Saída; a Busca é da ROOT-T07).
+
+**Abrir e fechar.** Ícone de scanner no topo do Estoque; botão "Escanear" na folha Novo item (fecha a Novo item e abre o scanner). Fecha no X ou arrastando o topo para baixo. Com linhas não gravadas, fechar **ou trocar Entrada/Saída** pergunta "Descartar N leituras?" (S13). O lugar ("Casa ▾", os lugares da casa) troca a qualquer hora e vale para a lista inteira ao Concluir.
+
+**Leitura.**
+- `html5-qrcode`, câmera traseira, só EAN-13, EAN-8, UPC-A e UPC-E.
+- Cada leitura passa por `normalizeGtin(texto, formato)`: inválida é ignorada **sem bip** (S3). Mesmo código em menos de **2 s** não conta (S2).
+- Leitura válida: bip curto, vibração quando o aparelho tem, e a linha pisca.
+- Lanterna só aparece quando a câmera suporta (o Safari do iPhone geralmente não).
+- Câmera negada ou indisponível → o campo "Digitar o código" fica em destaque com como liberar a câmera (S1). "Digitar o código" passa pelas mesmas regras; código inválido digitado mostra "Código inválido" (ao contrário da câmera, aqui alguém digitou).
+
+**A lista** (uma linha por código). Ler de novo o mesmo código soma 1 na linha (até 99). Estados da linha:
+
+| Estado | Vem de | A linha mostra |
+|---|---|---|
+| Lendo | leitura nova | nome provisório (o código) e "Consultando…" |
+| Pronta | `READY` | foto ou ícone, nome, marca, "→ raiz · tipo", −/+ |
+| Confirme | `CONFIRM` | as opções de raiz + "Outra"; remédio diz "Remédio — confirme o que é" |
+| Qual o nome? | `ASK_NAME` | um campo; enviar resolve de novo com `name` |
+| A classificar | sem rede, 503 | "A classificar — sem conexão" e "Digitar o nome"; resolve sozinha quando a rede volta |
+| Erro | 429, 500 | a mensagem e "Tentar de novo" |
+
+- **Trocar a raiz:** tocar na raiz de uma linha pronta, ou numa opção, escolhe a raiz e marca `confirmed`. "Outra" abre a lista do catálogo e um campo para um nome genérico, que vira `custom:` e é conferido pelo servidor. Raiz `comida` sem tipo pede o tipo (os tipos de comida da folha Novo item).
+- **Uma chamada a `/api/scan/resolve` por código**, não por leitura. A linha guarda o produto, a raiz, o tipo e as opções.
+
+**Sem rede** (S7, S8, CA 11):
+- O aparelho guarda as respostas já vistas (`READY` e `CONFIRM` com raiz) em `localStorage`, por conta (`eos.scan.known.v1.<conta>`), até **300 códigos** (o mais antigo sai). Ficam só código, produto e raiz; nada do Estoque.
+- Sem rede, o código guardado entra como da última vez e o novo fica "A classificar". Quando a rede volta (evento `online`), as linhas "A classificar" consultam de novo.
+- Concluir precisa de rede: sem rede o botão diz "Sem conexão" e a lista continua na folha.
+
+**Saída antes de Concluir.** A folha calcula com o Estoque que já tem as mesmas regras do servidor (`exitTarget`, `entryQuantity`, `applyExit`):
+- um item → "Lugar · fica X → Y";
+- vários → "De onde saiu?" com cada item (nome, lugar, quanto tem);
+- pela raiz → "Saiu do *nome* de *lugar*?" com as opções;
+- nada → "A casa não tem isto no Estoque" (S9).
+A escolha vai como `holdingId`. O servidor confere de novo ao gravar.
+
+**Concluir.**
+- Envia **só as linhas que podem ir**:
+  - pronta;
+  - confirmada;
+  - na Saída, com o item decidido;
+  - com o peso, o volume ou a quantidade que faltava, quando o servidor pediu.
+- O botão diz "Concluir (N prontos)"; as outras ficam.
+- Depois:
+  - as linhas gravadas saem da lista;
+  - as pendentes ganham a pergunta do servidor (§4.7): `NEEDS_SIZE` pede o peso ou o volume de cada embalagem; `ASK` e `CONFIRM_ROOT` mostram as opções; `NEEDS_AMOUNT` pede quanto saiu; `NONE` diz "A casa não tem isto";
+  - o Estoque atrás da folha atualiza.
+- Mensagem: "N gravados"; na Saída, o que faltou: "Saíram 3, havia 2" (S10).
+
+**Foto** só quando o produto tem `image_url` (Open Food Facts), com "Foto: Open Food Facts" na linha (CA 16); os outros produtos mostram o ícone da categoria.
+
+**Acessibilidade.** Botões com 56 px e texto com 17 px ou mais; linha nova anunciada (`aria-live`); tudo em português e inglês.
+
 ---
 
 ## 5. Regras de Negócio
@@ -442,6 +498,6 @@ Em `lib/scan-commit.ts` (o plano, puro: o que gravar para cada linha) e `app/api
 | ROOT-T03 | Cadeia de resolução e clientes dos bancos (OFF, openFDA, UPCitemdb) com cache e limites (§4.5) |
 | ROOT-T04 | Curador (prompt, validação da raiz, confiança, remédio) e a rota `POST /api/scan/resolve`, que grava o resultado na memória do EOS (§4.6) |
 | ROOT-T05 | `POST /api/scan/commit` (entrada e saída dentro de `withStockWrite`) (§4.7) |
-| ROOT-T06 | Folha do scanner (§3.2–3.5) com `html5-qrcode` |
+| ROOT-T06 | Folha do scanner (§3.2–3.5, §4.8) com `html5-qrcode` |
 | ROOT-T07 | Curador para nome livre na folha Novo item (§3.9) e busca por nome no scanner (§3.10) |
 | ROOT-T08 | Conferência no iPhone do dono: compra real de mercado, entrada e saída |
