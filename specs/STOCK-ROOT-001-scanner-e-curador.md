@@ -1,0 +1,296 @@
+# SPEC — STOCK-ROOT-001: Scanner de produtos e curador da raiz
+Version: 0.1 | Status: **Draft** (aguardando revisão do dono) | Author: Paulo Neto
+Depende de: INVENTORY-001 (estoque único), HOUSEHOLD-PLAN-001 v1.6 (§3.3a raiz, §3.3b tipo e raiz na origem, D-P7, D-P9)
+
+> Regra 3: os edge cases estão aqui (§7) e não devem ser descobertos no código.
+> Regra 4: se a implementação revelar algo que este spec não cobre, **pare** e atualize o spec antes de continuar.
+
+---
+
+## 1. Objetivo
+
+### 1.1 O problema
+
+Registrar o Estoque hoje é digitar: nome, quantidade, unidade, lugar. Depois de uma compra de mercado são 20 itens digitados, e cada nome livre ("Feijão Camil 1 kg") vira um item que nada no app reconhece. O dono quer (2026-11-29, D-P7):
+
+- **escanear o código de barras quando a coisa entra e quando sai**;
+- que duas marcas de feijão sejam **a mesma coisa** para o app — a **raiz** ("feijão enlatado"), não a marca;
+- que um **curador por IA** classifique qualquer produto na raiz, e que isso também sirva para itens de nome livre.
+
+### 1.2 O que este spec entrega
+
+1. Uma **folha de scanner** que cobre a tela inteira, por cima do Estoque, para ler códigos **em sequência**, com **Entrada** e **Saída**.
+2. A cadeia que transforma um código em produto: **memória da casa → memória do EOS → bancos públicos → curador por IA → pergunta à pessoa**.
+3. A **memória do EOS**: código → produto → raiz, **compartilhada entre as famílias**, sem nenhum dado de quem escaneou.
+4. O **curador**: decide a raiz de um produto, com confiança; pergunta quando tem dúvida; **remédio sempre confirma**.
+
+---
+
+## 2. Decisões do dono (2026-11-30)
+
+| # | Pergunta | Decisão |
+|---|---|---|
+| D-S1 | Popup pequeno ou tela cheia? | **Folha de tela cheia** por cima do Estoque, aberta por ícone; fecha arrastando para baixo ou no X. |
+| D-S2 | Um produto por vez ou em sequência? | **Em sequência**, com uma lista ("carrinho") embaixo da câmera; **Concluir** grava tudo de uma vez. |
+| D-S3 | Saída: tira 1 direto ou pergunta? | **Tira 1 direto**, com o número editável na lista antes de concluir. |
+| D-S4 | Para onde vai o que entra? | **Casa** por padrão; o lugar (mochila, carro) é trocável no topo da folha, antes ou durante a leitura. |
+| D-S5 | A memória código → produto é de quem? | **Compartilhada entre todas as famílias do EOS**, guardando só código, produto e raiz — nunca quem escaneou, quanto tem ou onde mora. |
+
+---
+
+## 3. Comportamento
+
+### 3.1 Onde o scanner abre
+
+- **Ícone de scanner no topo do Estoque** (uso principal: chegou da compra).
+- **Botão "Escanear"** dentro da folha "Novo item".
+- (Fora deste spec, registrado para depois: o "Já tenho" de um item do Plano abrir o scanner já sabendo o item.)
+
+### 3.2 A folha do scanner, de cima para baixo
+
+1. **Topo:** `Entrada | Saída` (começa em Entrada), o **lugar** ("Casa ▾") e o X.
+2. **Câmera** ocupando a maior parte da tela, com a moldura do código e o botão da **lanterna** do celular.
+3. **A cada leitura:** bip curto + vibração; o produto entra na **lista** embaixo.
+4. **Lista:** uma linha por produto lido — nome, marca, a raiz em que ele conta ("→ Comida não perecível · feijão"), quantidade com −/+. Ler o mesmo código de novo soma 1 na mesma linha.
+5. **Rodapé:** "Concluir (N)" grava tudo; "Digitar o código" e **"Sem código? Buscar pelo nome"** (§3.10), que põe o produto achado na mesma lista.
+
+Botões com 56 px e texto de 17 px no mínimo (mesma regra do HOUSEHOLD-PLAN-001 §6).
+
+### 3.3 O que cada leitura mostra na lista
+
+| Situação | Linha na lista |
+|---|---|
+| Código que a casa ou o EOS já conhece | Entra pronto, sem rede. |
+| Código novo, curador com confiança alta | Entra pronto com a raiz escolhida; tocar na raiz troca. |
+| Código novo, curador em dúvida | "Confirme o que é" com 2–3 opções de raiz + "Outra". Não grava até a pessoa escolher. |
+| Remédio | **Sempre** "Confirme o que é", mesmo com confiança alta. |
+| Nenhum banco conhece o código | "Não conheço este código — qual o nome?" (um campo); o curador classifica o nome. |
+| Sem internet e código novo | "A classificar" — fica na lista; resolve quando a rede voltar. Concluir grava o que está pronto e mantém os pendentes na folha. |
+
+### 3.4 Entrada
+
+- Cada linha vira um item do Estoque **da conta de quem escaneou**, no lugar escolhido, com a raiz, o nome do produto e o código.
+- **Comida:** a quantidade é o **peso da embalagem** que o banco informa (ex.: 1 kg) × a quantidade da linha, com o tipo de comida que o curador deu (feijão, arroz, enlatado…) — é o que alimenta a estimativa de refeições do INVENTORY-001 (D-I6). Sem peso conhecido, a linha pede o peso.
+- **Água:** o volume da embalagem (ex.: 1 gal) × a quantidade.
+- **Os demais:** unidades.
+- Se a casa já tem um item **do mesmo código no mesmo lugar e da mesma conta**, a entrada **soma** nele em vez de criar outro.
+
+### 3.5 Saída
+
+- Ler um código em Saída tira **1 embalagem** (D-S3) do item da casa com **o mesmo código** no lugar escolhido.
+- Sem item com esse código no lugar, procura em toda a casa; se houver mais de um, a linha pergunta "De onde saiu?" com os lugares.
+- Sem nenhum item com esse código, procura pela **mesma raiz** ("Saiu do feijão da Casa?") — nunca tira sem confirmar.
+- A quantidade nunca fica negativa: tirar mais do que há zera o item e avisa.
+- Item que chega a zero continua no Estoque com 0 (o INVENTORY-001 já trata zero como "acabou"), para a pessoa ver o que acabou.
+
+### 3.6 A cadeia de resolução de um código
+
+1. **Memória da casa** (`household_product_choices`, §4.1): se alguém da casa já corrigiu a raiz deste código, vale a correção da casa.
+2. **Memória do EOS** (`product_codes`): código já classificado por alguma família.
+3. **Bancos públicos**, nesta ordem, até um responder:
+   - **Open Food Facts** (alimentos; gratuito, sem chave; exige crédito e User-Agent descritivo; licença ODbL);
+   - **openFDA NDC** (remédios dos EUA; o código de barras de remédio com NDC começa com 3/03);
+   - **UPCitemdb** (outros produtos; plano gratuito de 100 consultas/dia, 6/min).
+4. **Curador por IA** (§3.7) com o nome, a marca e as categorias que o banco devolveu.
+5. **Pergunta à pessoa:** nome (e opcionalmente foto, fora deste spec) → curador.
+
+Cada resultado novo é gravado na memória do EOS para que a próxima leitura, de qualquer família, pare no passo 2.
+
+### 3.7 O curador
+
+- Recebe: nome, marca, categorias, quantidade da embalagem, e a **lista das raízes do catálogo** (`rootListForPrompt`).
+- Devolve: `root` (uma raiz do catálogo **ou** uma raiz própria genérica, sem marca e sem tamanho — "feijão enlatado", "fio de nylon"), `generic_name`, `food_type` (só comida), `confidence` (0–1), `is_medicine`.
+- **Raiz própria genérica** vira `custom:<nome genérico>`: duas marcas de feijão enlatado viram a mesma `custom:feijao-enlatado`… **mas** feijão é comida, então a raiz é `comida` com `food_type` e o nome genérico guardado à parte (§4.1) — a raiz própria só existe quando nenhuma raiz do catálogo serve.
+- Raiz fora do catálogo que não seja genérica (com marca, com tamanho) é recusada pelo servidor e a linha pede confirmação.
+- **Confiança alta** = `confidence ≥ 0.85` e não é remédio → entra pronto. Abaixo disso, ou remédio → "Confirme o que é".
+- O curador **nunca** decide sozinho que algo é remédio "não remédio": `is_medicine` vindo do openFDA ou do curador basta para pedir confirmação.
+
+### 3.8 A memória do EOS é compartilhada, mas protegida
+
+- Guarda **só**: código, nome do produto, marca, tamanho da embalagem, raiz, tipo de comida, nome genérico, origem (qual banco / curador / pessoa) e quantas casas confirmaram.
+- **Nunca** guarda conta, casa, lugar, quantidade que alguém tem, nem data por pessoa.
+- **Correção de uma casa vale para a casa na hora** (`household_product_choices`). A entrada compartilhada só muda quando **2 casas diferentes** corrigirem para a mesma raiz — uma pessoa sozinha não consegue "envenenar" a memória de todos.
+- Remédio confirmado por uma casa não vira confirmação para as outras: cada casa confirma o seu (segurança acima de conveniência).
+
+### 3.9 Item sem código e nome livre
+
+O mesmo curador classifica **nomes livres** (D-P7): quando alguém registra "Fio de polipropileno 50 m" na folha Novo item sem escolher sugestão, o curador propõe a raiz ("fio/corda" → `custom:corda`) e a folha mostra "Conta como: corda ✕". A pessoa aceita ou troca. Sem rede, grava como hoje (`custom:<nome>`).
+
+### 3.10 Produto sem código de barras: buscar pelo nome
+
+Arroz a granel, feijão de feira, remédio fracionado, ferramenta antiga, coisa feita em casa. A pessoa digita o nome ("feijão carioca") e a folha mostra resultados **em três grupos, nesta ordem**:
+
+1. **Do catálogo do EOS** — as raízes ("Comida não perecível", "Lanterna"…), sempre disponíveis, sem rede.
+2. **Produtos que o EOS já conhece** — da memória compartilhada (`product_codes`), pelo nome e pela marca ("Feijão Carioca Kicaldo 1 kg"). Funciona sem rede para o que está em cache.
+3. **Busca nos bancos abertos** — só com rede, só quando a pessoa toca em "Buscar mais" (a busca por texto dos bancos é mais lenta e tem limite: Open Food Facts pede no máximo ~10 buscas/min; UPCitemdb grátis, 20 buscas/dia).
+
+Tocar num resultado põe o produto na lista do carrinho como se tivesse sido escaneado (com raiz, tamanho da embalagem e tipo de comida). Nenhum resultado serve → **"Usar este nome"**: o curador classifica o nome (§3.9) e a linha entra com a raiz proposta, que a pessoa confirma ou troca. Item sem código não grava `barcode`; na Saída, ele é achado pela raiz e pelo lugar (§3.5).
+
+---
+
+## 4. Data Contract
+
+### 4.1 Migração (aditiva, idempotente)
+
+```sql
+-- Memória do EOS: código → produto → raiz (compartilhada, sem dado pessoal; §3.8)
+CREATE TABLE IF NOT EXISTS product_codes (
+  code            text PRIMARY KEY,                 -- GTIN normalizado para 14 dígitos
+  name            text NOT NULL,
+  brand           text,
+  package_qty     numeric,                          -- tamanho da embalagem (ex.: 1000)
+  package_unit    text,                             -- g, kg, L, gal, un
+  root_key        text NOT NULL,                    -- raiz do catálogo ou custom:<genérico>
+  generic_name    text,                             -- "feijão enlatado"
+  food_type       text,                             -- só comida (FOOD_TYPES)
+  is_medicine     boolean NOT NULL DEFAULT false,
+  source          text NOT NULL CHECK (source IN ('OFF','OPENFDA','UPCITEMDB','CURATOR','PERSON')),
+  confidence      numeric CHECK (confidence BETWEEN 0 AND 1),
+  confirmations   integer NOT NULL DEFAULT 0,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  updated_at      timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE product_codes ENABLE ROW LEVEL SECURITY;
+-- Sem policy: só o service role (a rota do scanner) lê e escreve.
+
+-- A escolha de uma casa (vale na hora para ela; 2 casas iguais mudam a compartilhada)
+CREATE TABLE IF NOT EXISTS household_product_choices (
+  household_key   text NOT NULL,                    -- o círculo da casa, ou a conta de quem mora sozinho
+  code            text NOT NULL REFERENCES product_codes(code) ON DELETE CASCADE,
+  root_key        text NOT NULL,
+  food_type       text,
+  decided_by      uuid REFERENCES profiles(id) ON DELETE SET NULL,
+  decided_at      timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (household_key, code)
+);
+ALTER TABLE household_product_choices ENABLE ROW LEVEL SECURITY;
+
+-- O item do Estoque guarda o código (para somar na entrada e achar na saída)
+ALTER TABLE holdings ADD COLUMN IF NOT EXISTS barcode text;
+CREATE INDEX IF NOT EXISTS holdings_barcode_idx ON holdings (barcode) WHERE barcode IS NOT NULL;
+```
+
+### 4.2 API
+
+| Rota | Faz |
+|---|---|
+| `POST /api/scan/resolve` `{ code }` | Roda a cadeia §3.6 e devolve `{ code, name, brand, package, root, generic_name, food_type, is_medicine, ready: boolean, options?: Root[] }`. Limite por conta (rate limit) para não esgotar os bancos públicos. |
+| `POST /api/scan/commit` `{ mode: 'in'|'out', locationId, lines: [{ code, root, qty, food_type?, chosenHoldingId? }] }` | Grava entradas/saídas no Estoque **dentro de `withStockWrite`** (trava da casa), grava as escolhas da casa e as confirmações. Devolve o que gravou e o que ficou pendente. |
+| `POST /api/scan/curate-name` `{ label }` | O curador para nome livre (§3.9). |
+| `GET /api/scan/search?q=&more=0|1` | Busca por nome (§3.10): catálogo + memória do EOS; com `more=1`, também os bancos abertos. Limite por conta. |
+
+Respostas: 401 sem login; 422 código inválido (dígito verificador errado); 429 limite; 503 sem rede para os bancos (o cliente mostra "a classificar").
+
+### 4.3 Cliente
+
+- Leitura com `html5-qrcode` (já é dependência do projeto, em `components/QRScanner.tsx`), restrita a EAN-13, EAN-8, UPC-A, UPC-E — funciona no Safari do iPhone.
+- O carrinho vive na folha (memória da tela) até Concluir; fechar com itens não gravados pergunta "Descartar N leituras?".
+
+### 4.4 Funções puras (com teste)
+
+- `normalizeGtin(raw)` → 14 dígitos ou `null` (dígito verificador).
+- `resolveOrder(...)` → qual fonte responde, dada a casa, a memória e os bancos.
+- `readyToSave(result)` → regra de confiança + remédio (§3.7).
+- `entryQuantity(product, qty)` → quantidade e unidade do item do Estoque (peso, volume, unidades).
+- `exitTarget(holdings, code, root, locationId)` → item de onde sai, ou a pergunta "de onde saiu?".
+- `sharedUpdate(entry, choices)` → muda a entrada compartilhada só com 2 casas concordando.
+
+---
+
+## 5. Regras de Negócio
+
+1. **A raiz é o que a coisa é; a marca é detalhe.** Duas marcas do mesmo produto contam juntas.
+2. **Nada entra no Estoque sem Concluir.** Ler não grava; a lista é revisável.
+3. **Remédio sempre confirma.**
+4. **Dúvida pergunta; não adivinha.** Confiança abaixo de 0,85 nunca grava sozinha.
+5. **A memória compartilhada não sabe quem você é.** Nenhuma coluna pessoal em `product_codes`.
+6. **Uma casa não muda a memória de todas sozinha.** Precisa de 2 casas concordando.
+7. **Saída nunca tira sem saber de onde.** Ambíguo pergunta; quantidade nunca negativa.
+8. **Sem rede, o conhecido funciona e o novo espera.**
+9. **Crédito aos bancos abertos** (Open Food Facts, ODbL) na tela "Sobre/Fontes".
+
+---
+
+## 6. Interface
+
+- Mesma linguagem visual do Estoque; folha de tela cheia (D-S1).
+- Português e inglês, como o resto do app.
+- Acessibilidade: o bip tem equivalente visual (a linha nova pisca) e tátil; leitura também por "Digitar o código".
+
+---
+
+## 7. Edge cases
+
+| # | Situação | Comportamento |
+|---|---|---|
+| S1 | Câmera negada | A folha mostra "Digitar o código" e explica como liberar a câmera nos Ajustes. |
+| S2 | Código lido duas vezes sem querer (a câmera vê a mesma lata) | Mesma leitura em menos de 2 s não soma; depois disso soma 1. |
+| S3 | Código com dígito verificador errado | Ignorado sem bip (leitura falsa). |
+| S4 | Duas marcas de feijão | A mesma raiz `comida` · feijão; contam juntas na comida da casa. |
+| S5 | Remédio com confiança 0,99 | "Confirme o que é" assim mesmo. |
+| S6 | Código que nenhum banco conhece | Pede o nome uma vez; o curador classifica; a memória do EOS guarda. |
+| S7 | Sem rede, código já conhecido | Entra pronto (memória da casa/EOS em cache no aparelho). |
+| S8 | Sem rede, código novo | "A classificar"; Concluir grava os prontos e mantém os pendentes. |
+| S9 | Saída de um código que a casa não tem | Procura pela raiz e pergunta; se nada, "A casa não tem isto no Estoque". |
+| S10 | Saída maior do que há | Zera e avisa "Saíram 3, havia 2". |
+| S11 | Uma casa corrige "feijão" para "arroz" | Vale para ela na hora; a memória compartilhada só muda se outra casa corrigir igual. |
+| S12 | Limite do UPCitemdb atingido no dia | Código novo sem comida/remédio vira "Não conheço — qual o nome?"; nada quebra. |
+| S13 | Fechar a folha com 5 leituras não gravadas | "Descartar 5 leituras?" — Sim/Não. |
+| S14 | Viewer escaneia | Pode (registrar no Estoque é de qualquer morador, HOUSEHOLD-PLAN-001 D-P1). |
+| S15 | Embalagem múltipla (fardo com 6 garrafas, código do fardo) | O banco informa a quantidade total quando sabe; senão a linha mostra o tamanho e a pessoa ajusta. |
+| S16 | Produto sem peso no banco (comida) | A linha pede o peso antes de gravar. |
+| S18 | Busca "feijão" sem rede | Mostra o catálogo e os produtos do EOS em cache; "Buscar mais" fica desabilitado com "sem conexão". |
+| S19 | Limite de busca do banco aberto atingido | "Buscar mais" responde "tente daqui a pouco"; o catálogo e a memória do EOS continuam. |
+| S17 | Curador devolve raiz com marca ("custom:feijao-camil") | Servidor recusa; a linha pede confirmação. |
+
+---
+
+## 8. Critérios de Aceitação
+
+1. O ícone do Estoque abre a folha de tela cheia; o X e arrastar para baixo fecham; com leituras pendentes, pergunta antes de descartar.
+2. Ler 3 códigos seguidos sem fechar a câmera mostra 3 linhas; o mesmo código lido de novo (após 2 s) soma 1 na linha.
+3. Concluir em Entrada cria/soma itens no Estoque com `barcode`, raiz e quantidade corretas (comida em peso com `food_type`); nada é gravado antes de Concluir.
+4. Concluir em Saída tira 1 por leitura do item com o mesmo código; ambíguo pergunta; nunca fica negativo.
+5. Remédio nunca é gravado sem confirmação explícita, qualquer que seja a confiança.
+6. Confiança < 0,85 nunca grava sem confirmação.
+7. Duas marcas de feijão escaneadas aparecem na mesma raiz e somam na comida da casa.
+8. Um código resolvido por uma casa, escaneado por outra casa, responde pela memória do EOS sem chamar banco público nem curador.
+9. `product_codes` não tem nenhuma coluna que identifique conta, casa ou lugar.
+10. Uma correção de uma casa vale para ela na hora e não muda a memória compartilhada; a segunda casa concordando muda.
+11. Sem rede, códigos já conhecidos entram prontos; novos ficam "a classificar" e não impedem gravar os prontos.
+12. Raiz devolvida pelo curador com marca ou tamanho é recusada pelo servidor.
+13. Funciona no Safari do iPhone (leitura de EAN-13 e UPC-A).
+14. A migração roda duas vezes sem erro, com RLS ligada e sem policy em `product_codes` e `household_product_choices`.
+15. Buscar pelo nome mostra catálogo e memória do EOS sem rede; tocar num resultado põe o produto no carrinho com raiz e embalagem; "Usar este nome" passa pelo curador.
+
+---
+
+## 9. Perguntas em aberto (para o dono)
+
+- **P1.** O limite de confiança de 0,85 está bom para começar? (Mais alto = pergunta mais; mais baixo = erra mais.)
+- **P2.** A memória do EOS pode guardar a **foto** do produto que o banco aberto devolve (para a lista ficar visual), ou só texto?
+
+---
+
+## 10. Fora do Escopo
+
+- Foto da embalagem para o curador ler (quando nenhum banco conhece o código).
+- Catálogo em árvore completo (raiz → sub-raiz → produto) e a curadoria de raízes novas pelo dono — este spec usa as raízes do catálogo + `custom:` genérico.
+- O "Já tenho" do Plano abrindo o scanner.
+- Preço, lista de compras e validade lida do código (GS1 DataMatrix).
+- Leitura de QR Code de produtos.
+
+---
+
+## 11. Tarefas
+
+| Task | Entrega |
+|---|---|
+| ROOT-T01 | Migração (§4.1) + teste SQL + docs 06/37 |
+| ROOT-T02 | Funções puras (§4.4) com testes |
+| ROOT-T03 | Cadeia de resolução e clientes dos bancos (OFF, openFDA, UPCitemdb) com cache e limites |
+| ROOT-T04 | Curador (prompt, validação da raiz, confiança, remédio) |
+| ROOT-T05 | `POST /api/scan/commit` (entrada e saída dentro de `withStockWrite`) |
+| ROOT-T06 | Folha do scanner (§3.2–3.5) com `html5-qrcode` |
+| ROOT-T07 | Curador para nome livre na folha Novo item (§3.9) e busca por nome no scanner (§3.10) |
+| ROOT-T08 | Conferência no iPhone do dono: compra real de mercado, entrada e saída |
