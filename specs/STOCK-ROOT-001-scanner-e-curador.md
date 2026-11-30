@@ -1,5 +1,5 @@
 # SPEC — STOCK-ROOT-001: Scanner de produtos e curador da raiz
-Version: 1.1 | Status: **Ready** (aprovado pelo dono em 2026-11-30, D-247; v1.1 detalha §4.4 na ROOT-T02, D-248) | Author: Paulo Neto
+Version: 1.2 | Status: **Ready** (aprovado pelo dono em 2026-11-30, D-247; v1.1 detalha §4.4 na ROOT-T02, D-248; v1.2 detalha §4.5 na ROOT-T03, D-249) | Author: Paulo Neto
 Depende de: INVENTORY-001 (estoque único), HOUSEHOLD-PLAN-001 v1.6 (§3.3a raiz, §3.3b tipo e raiz na origem, D-P7, D-P9)
 
 > Regra 3: os edge cases estão aqui (§7) e não devem ser descobertos no código.
@@ -228,6 +228,38 @@ Todas em `lib/scan-rules.ts`, sem rede e sem banco (v1.1, D-248).
   - A entrada **muda** para outra raiz só se **≥ 2 casas** a escolheram **e** ela tem **mais** casas do que a raiz atual. Empate não muda (quem chegou primeiro fica).
   - O tipo de comida da nova raiz é o que essas casas escolheram; remédio continua remédio (a prontidão segue `readyToSave`).
 
+### 4.5 Bancos públicos e a cadeia no servidor (v1.2, D-249)
+
+Em `lib/scan-banks.ts` (clientes e leitura das respostas) e `lib/scan-resolve.ts` (a cadeia). A rota `POST /api/scan/resolve` e o curador ficam na ROOT-T04; esta parte entrega o que eles chamam.
+
+**A casa.** `household_key` = `circle:<id>` do círculo onde a pessoa **confirmou morar** (`circle_members.household_status = 'confirmed'`, o mesmo de `getHousehold`); quem mora sozinho é `user:<id>`.
+
+**Código enviado a cada banco.** O código guardado é sempre o de 14 dígitos (§4.4). Para o banco vai o formato que ele conhece: **13 dígitos** para Open Food Facts e UPCitemdb (o de 14 sem o zero da frente; um código de caixa que começa com outro dígito vai com 14); **12 dígitos (UPC-A)** para openFDA, procurado em `openfda.upc` como `"<12>"` ou `"<13>"`.
+
+**Cada banco responde uma de quatro coisas:** `FOUND` (produto), `NOT_FOUND` (404, outro 4xx, ou resposta sem produto com nome), `LIMITED` (limite nosso ou dele: 429) ou `UNAVAILABLE` (sem resposta em **4 s**, erro de rede, 5xx, resposta que não é JSON).
+- **Open Food Facts:** `GET https://world.openfoodfacts.org/api/v2/product/<13>.json` só com os campos usados, com `User-Agent: EOS Emergency Operating System/1.0 (+https://eos-app-fawn.vercel.app)` (o formato que eles pedem: nome/versão e URL ou contato). Nome: `product_name_pt`, senão `product_name`, senão `product_name_en`, senão `generic_name`; **sem nome = `NOT_FOUND`**. Embalagem: `product_quantity` + `product_quantity_unit` (o banco já dá o total do fardo, S15); sem eles, lê o texto `quantity`. Foto: `image_front_url`, **só se for `https` em `*.openfoodfacts.org`**, com o crédito "Open Food Facts (CC BY-SA)" (D-S7). Categorias: `categories_tags`.
+- **openFDA:** `GET https://api.fda.gov/drug/label.json?search=openfda.upc:(...)&limit=1`. Nome: `openfda.brand_name`; marca: `openfda.manufacturer_name`; nome genérico: `openfda.generic_name`; categorias: `openfda.product_type` e `openfda.route`. **`is_medicine = true` sempre.** Sem foto e sem embalagem. Chave opcional `OPENFDA_API_KEY`. 404 = `NOT_FOUND`.
+- **UPCitemdb (plano grátis):** `GET https://api.upcitemdb.com/prod/trial/lookup?upc=<13>`. Nome: `title`; marca: `brand`; categoria: `category`; embalagem: `size`, senão o próprio `title`. **Nunca guarda foto** (D-S7). Lista vazia = `NOT_FOUND`; 429 (`EXCEED_LIMIT` ou `TOO_FAST`) = `LIMITED`.
+
+**Texto da embalagem → tamanho** (`parsePackage`): número com vírgula ou ponto e uma unidade (g, kg, mg, lb, oz, **fl oz**, ml, cl, L, gal, ct/count/pack/un). `"6 x 500 ml"` = 3000 ml. Medida **e** contagem no mesmo texto (`"16.9 fl oz, 24 count"`) = contagem × medida. Só contagem (`"24 ct"`) = `24 un`. Nada reconhecível = sem tamanho (a linha pede, S16).
+
+**A cadeia** (`resolveCode`), seguindo `resolveOrder` (§4.4):
+1. Escolha da casa → `HOUSEHOLD` (com a entrada do EOS ao lado). Entrada do EOS → `SHARED`. Nenhum banco é chamado.
+2. Sem rede para os bancos é decisão do aparelho (S8, ROOT-T06); o servidor sempre tenta.
+3. Senão, **limite da conta** para ir aos bancos: **20 por minuto e 100 por dia** por conta. Passou → `LIMITED` (a rota responde 429).
+4. Bancos na ordem de `resolveOrder`, um por vez, parando no primeiro `FOUND`. Antes de cada um, o **limite do EOS** para aquele banco, contado no Postgres como em `lib/rate-limit.ts` (cada instância do servidor tem a própria memória, então um contador em memória não limitaria nada):
+   - Open Food Facts: 90 por minuto (o deles é 100);
+   - openFDA: 200 por minuto e 900 por dia (sem chave, o deles é 1000 por dia);
+   - UPCitemdb: 6 por minuto e 95 por dia (o deles é 100 por dia, 1 a cada 10 s).
+   Limite do EOS atingido conta como `LIMITED` para aquele banco.
+5. Resultado:
+   - algum `FOUND` → `FOUND` com o produto (vai para o curador, ROOT-T04);
+   - nenhum `FOUND` e algum `UNAVAILABLE` → `PENDING` (503, "a classificar"; a linha também oferece "Digitar o nome", ROOT-T06);
+   - senão (`NOT_FOUND` ou `LIMITED` em todos) → `NOT_FOUND` ("Não conheço este código — qual o nome?", S6 e S12).
+6. **Cache de curta duração:** `FOUND` e `NOT_FOUND` de cada código ficam **15 minutos** na memória da instância (até 500 códigos), para não repetir a consulta quando a mesma lata é lida de novo ou o curador falha. `LIMITED` e `UNAVAILABLE` não entram no cache, **nem um `NOT_FOUND` em que algum banco foi pulado por limite** (o banco pulado pode conhecer o código quando o limite voltar). O cache que dura é a memória do EOS (`product_codes`), gravada depois do curador (ROOT-T04).
+
+Nesta tarefa, nenhuma resposta de banco é gravada no banco de dados.
+
 ---
 
 ## 5. Regras de Negócio
@@ -322,8 +354,8 @@ Todas em `lib/scan-rules.ts`, sem rede e sem banco (v1.1, D-248).
 |---|---|
 | ROOT-T01 | Migração (§4.1) + teste SQL + docs 06/37 |
 | ROOT-T02 | Funções puras (§4.4) com testes |
-| ROOT-T03 | Cadeia de resolução e clientes dos bancos (OFF, openFDA, UPCitemdb) com cache e limites |
-| ROOT-T04 | Curador (prompt, validação da raiz, confiança, remédio) |
+| ROOT-T03 | Cadeia de resolução e clientes dos bancos (OFF, openFDA, UPCitemdb) com cache e limites (§4.5) |
+| ROOT-T04 | Curador (prompt, validação da raiz, confiança, remédio) e a rota `POST /api/scan/resolve`, que grava o resultado na memória do EOS |
 | ROOT-T05 | `POST /api/scan/commit` (entrada e saída dentro de `withStockWrite`) |
 | ROOT-T06 | Folha do scanner (§3.2–3.5) com `html5-qrcode` |
 | ROOT-T07 | Curador para nome livre na folha Novo item (§3.9) e busca por nome no scanner (§3.10) |
