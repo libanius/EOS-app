@@ -1,6 +1,6 @@
 /** STOCK-ROOT-001 / ROOT-T05 — gravar a lista do scanner (§4.7 v1.4). */
 
-import { CommitForbidden, parseCommit, planCommit, type PlanHolding, type PlanInput } from '@/lib/scan-commit'
+import { CommitForbidden, parseCommit, planCommit, recomputeShared, type PlanHolding, type PlanInput, type SharedVersion } from '@/lib/scan-commit'
 import type { SharedRow } from '@/lib/scan-resolve'
 import type { HouseholdChoice } from '@/lib/scan-rules'
 import type { EosLocation } from '@/lib/holdings'
@@ -60,7 +60,7 @@ describe('planCommit — Entrada', () => {
     }])
     expect(p.written).toEqual([{ index: 0, action: 'CREATED', holdingId: 'new:0', quantity: 3, unit: 'kg' }])
     expect(p.upsertChoices).toEqual([{ household_key: 'circle:c1', code: FEIJAO, root_key: 'comida', food_type: 'feijao', decided_by: 'paulo' }])
-    expect(p.updateProducts).toEqual([{ code: FEIJAO, root_key: 'comida', food_type: 'feijao', confirmations: 1 }])
+    expect(p.recomputeCodes).toEqual([FEIJAO])
   })
   it('mesmo código, mesmo lugar, mesma conta: soma (convertendo); outra conta: cria', () => {
     const items = [h('meu', { barcode: FEIJAO, quantity: 2, unit: 'kg' }), h('dani', { barcode: FEIJAO, profileId: 'daniela' })]
@@ -114,7 +114,7 @@ describe('planCommit — Entrada', () => {
       generic_name: null, food_type: null, is_medicine: false, image_url: null, image_credit: null, source: 'PERSON', confidence: null, confirmations: 0,
     }])
     expect(p.insertHoldings[0]).toMatchObject({ label: 'Lanterna LED X', resource_key: 'lanterna', unit: 'un', kind: 'DURABLE', category: 'energia' })
-    expect(p.updateProducts).toEqual([{ code: FEIJAO, root_key: 'lanterna', food_type: null, confirmations: 1 }])
+    expect(p.recomputeCodes).toEqual([FEIJAO])
   })
   it('código fora da memória sem nome → INVALID', () => {
     expect(planCommit(input('in', [{ code: FEIJAO, root: 'lanterna', qty: 1, confirmed: true }])).pending).toEqual([{ index: 0, reason: 'INVALID' }])
@@ -123,7 +123,7 @@ describe('planCommit — Entrada', () => {
     const p = planCommit(input('in', [{ code: null, root: 'comida', food_type: 'arroz', qty: 1, name: 'Arroz a granel', size: { qty: 5, unit: 'kg' } }]))
     expect(p.insertHoldings[0]).toMatchObject({ barcode: null, food_type: 'arroz', quantity: 5, unit: 'kg', label: 'Arroz a granel' })
     expect(p.upsertChoices).toEqual([])
-    expect(p.updateProducts).toEqual([])
+    expect(p.recomputeCodes).toEqual([])
   })
   it('raiz com marca, código inválido ou quantidade fora de 1–99 → INVALID; as outras linhas gravam (CA 11)', () => {
     const p = planCommit(input('in', [
@@ -135,14 +135,113 @@ describe('planCommit — Entrada', () => {
     expect(p.pending.map(x => [x.index, x.reason])).toEqual([[0, 'INVALID'], [1, 'INVALID'], [2, 'INVALID']])
     expect(p.written.map(w => w.index)).toEqual([3])
   })
-  it('segunda casa corrigindo igual muda a memória do EOS (CA 10)', () => {
-    const products = new Map([[FEIJAO, shared(FEIJAO)]])
-    const choices = new Map<string, HouseholdChoice[]>([[FEIJAO, [{ household_key: 'circle:outra', root_key: 'comida', food_type: 'arroz' }]]])
-    const p = planCommit(input('in', [{ code: FEIJAO, root: 'comida', food_type: 'arroz', qty: 1, confirmed: true }], { products, choices }))
-    expect(p.updateProducts).toEqual([{ code: FEIJAO, root_key: 'comida', food_type: 'arroz', confirmations: 2 }])
-    const alone = planCommit(input('in', [{ code: FEIJAO, root: 'comida', food_type: 'arroz', qty: 1, confirmed: true }], { products }))
-    expect(alone.updateProducts).toEqual([])
-    expect(alone.upsertChoices[0]).toMatchObject({ food_type: 'arroz' })
+  it('sem tipo no pedido, vale o tipo que a casa corrigiu, não o do EOS (Codex P2)', () => {
+    const products = new Map([[FEIJAO, shared(FEIJAO, { food_type: 'arroz' })]])
+    const choices = new Map<string, HouseholdChoice[]>([[FEIJAO, [{ household_key: 'circle:c1', root_key: 'comida', food_type: 'feijao' }]]])
+    const p = planCommit(input('in', [{ code: FEIJAO, root: 'comida', qty: 1 }], { products, choices }))
+    expect(p.insertHoldings[0].food_type).toBe('feijao')
+    expect(p.upsertChoices[0].food_type).toBe('feijao')
+    // O tipo dito na linha vence os dois.
+    const q = planCommit(input('in', [{ code: FEIJAO, root: 'comida', food_type: 'macarrao', qty: 1 }], { products, choices }))
+    expect(q.insertHoldings[0].food_type).toBe('macarrao')
+  })
+  it('na Saída também: a correção da casa escolhe o item pelo tipo', () => {
+    const products = new Map([[FEIJAO, shared(FEIJAO, { food_type: 'arroz' })]])
+    const choices = new Map<string, HouseholdChoice[]>([[FEIJAO, [{ household_key: 'circle:c1', root_key: 'comida', food_type: 'feijao' }]]])
+    const items = [h('arroz', { foodType: 'arroz' }), h('feijao', { foodType: 'feijao' })]
+    const p = planCommit(input('out', [{ code: FEIJAO, root: 'comida', qty: 1 }], { products, choices, items }))
+    expect(p.pending[0]).toMatchObject({ reason: 'CONFIRM_ROOT', options: [{ holdingId: 'feijao' }] })
+  })
+})
+
+describe('recomputeShared — memória do EOS com conferência de versão', () => {
+  type Db = { entry: SharedVersion | null; choices: HouseholdChoice[]; version: number }
+  const entry = (over: Partial<SharedVersion> = {}): SharedVersion => ({ root_key: 'comida', food_type: 'feijao', confirmations: 0, updated_at: 'v0', ...over })
+  function fakeDb(db: Db, beforeWrite?: () => void) {
+    const writes: unknown[] = []
+    return {
+      writes,
+      deps: {
+        read: async () => ({ entry: db.entry ? { ...db.entry } : null, choices: db.choices.map(c => ({ ...c })) }),
+        write: async (_code: string, version: string, next: { root_key: string; food_type: string | null; confirmations: number }) => {
+          beforeWrite?.()
+          if (!db.entry || db.entry.updated_at !== version) return false
+          db.version++
+          db.entry = { ...next, updated_at: `v${db.version}` }
+          writes.push(next)
+          return true
+        },
+      },
+    }
+  }
+
+  it('uma casa sozinha: conta a confirmação, não muda a raiz (S11)', async () => {
+    const db: Db = { entry: entry(), choices: [{ household_key: 'h1', root_key: 'comida', food_type: 'arroz' }], version: 0 }
+    expect(await recomputeShared(fakeDb(db).deps, FEIJAO)).toBe('UNCHANGED')
+    expect(db.entry).toMatchObject({ food_type: 'feijao', confirmations: 0 })
+  })
+  it('a segunda casa concordando muda (CA 10)', async () => {
+    const db: Db = { entry: entry(), choices: [
+      { household_key: 'h1', root_key: 'comida', food_type: 'arroz' },
+      { household_key: 'h2', root_key: 'comida', food_type: 'arroz' },
+    ], version: 0 }
+    expect(await recomputeShared(fakeDb(db).deps, FEIJAO)).toBe('UPDATED')
+    expect(db.entry).toMatchObject({ root_key: 'comida', food_type: 'arroz', confirmations: 2 })
+  })
+  it('confirmar a mesma raiz soma confirmações', async () => {
+    const db: Db = { entry: entry(), choices: [{ household_key: 'h1', root_key: 'comida', food_type: 'feijao' }], version: 0 }
+    expect(await recomputeShared(fakeDb(db).deps, FEIJAO)).toBe('UPDATED')
+    expect(db.entry).toMatchObject({ confirmations: 1 })
+  })
+  it('duas casas gravando ao mesmo tempo: cada uma relê depois da própria escolha, e nenhuma perde a da outra (Codex P2)', async () => {
+    // As duas escolhas já estão gravadas (a rota grava a escolha ANTES de recalcular).
+    const db: Db = { entry: entry(), choices: [
+      { household_key: 'h1', root_key: 'comida', food_type: 'arroz' },
+      { household_key: 'h2', root_key: 'comida', food_type: 'arroz' },
+    ], version: 0 }
+    const [a, b] = await Promise.all([recomputeShared(fakeDb(db).deps, FEIJAO), recomputeShared(fakeDb(db).deps, FEIJAO)])
+    expect([a, b].sort()).toEqual(['UNCHANGED', 'UPDATED'])
+    expect(db.entry).toMatchObject({ food_type: 'arroz', confirmations: 2 })
+  })
+  it('a gravação velha não sobrescreve a nova: quem leu antes perde a conferência e relê', async () => {
+    // h1 leu só a própria escolha; antes de gravar, h2 gravou a dela e a entrada (versão nova).
+    const db: Db = { entry: entry(), choices: [{ household_key: 'h1', root_key: 'comida', food_type: 'feijao' }], version: 0 }
+    let once = true
+    const fake = fakeDb(db, () => {
+      if (!once) return
+      once = false
+      db.choices.push({ household_key: 'h2', root_key: 'comida', food_type: 'feijao' })
+      db.version++
+      db.entry = { root_key: 'comida', food_type: 'feijao', confirmations: 2, updated_at: `v${db.version}` }
+    })
+    expect(await recomputeShared(fake.deps, FEIJAO)).toBe('UNCHANGED')
+    expect(fake.writes).toEqual([]) // a escrita com 1 confirmação foi recusada
+    expect(db.entry).toMatchObject({ confirmations: 2 })
+  })
+  it('versão mudou entre ler e gravar: tenta de novo com a leitura nova', async () => {
+    const db: Db = { entry: entry(), choices: [
+      { household_key: 'h1', root_key: 'comida', food_type: 'arroz' },
+      { household_key: 'h2', root_key: 'comida', food_type: 'arroz' },
+    ], version: 0 }
+    let first = true
+    const fake = fakeDb(db, () => {
+      if (!first) return
+      first = false
+      // Outra casa gravou a entrada (mesma conclusão, outra versão) bem no meio.
+      db.version++
+      db.entry = { root_key: 'comida', food_type: 'arroz', confirmations: 2, updated_at: `v${db.version}` }
+    })
+    expect(await recomputeShared(fake.deps, FEIJAO)).toBe('UNCHANGED')
+    expect(fake.writes).toEqual([])
+    expect(db.entry).toMatchObject({ food_type: 'arroz', confirmations: 2 })
+  })
+  it('a versão muda toda vez: desiste depois de 3 tentativas', async () => {
+    const db: Db = { entry: entry(), choices: [{ household_key: 'h1', root_key: 'comida', food_type: 'feijao' }], version: 0 }
+    const fake = fakeDb(db, () => { db.version++; db.entry = { ...(db.entry as SharedVersion), updated_at: `x${db.version}` } })
+    expect(await recomputeShared(fake.deps, FEIJAO)).toBe('GAVE_UP')
+  })
+  it('sem entrada no EOS: nada a fazer', async () => {
+    expect(await recomputeShared(fakeDb({ entry: null, choices: [], version: 0 }).deps, FEIJAO)).toBe('UNCHANGED')
   })
 })
 
@@ -154,7 +253,7 @@ describe('planCommit — Saída', () => {
     expect(p.updateHoldings).toEqual([{ id: 'a', quantity: 1500 }])
     expect(p.written).toEqual([{ index: 0, action: 'REMOVED', holdingId: 'a', quantity: 1500, unit: 'g' }])
     expect(p.upsertChoices).toEqual([])
-    expect(p.updateProducts).toEqual([])
+    expect(p.recomputeCodes).toEqual([])
   })
   it('nunca negativo: zera e diz quanto faltou (S10)', () => {
     const p = planCommit(input('out', [{ code: FEIJAO, root: 'comida', qty: 3 }], { products, items: [h('a', { barcode: FEIJAO, quantity: 2 })] }))

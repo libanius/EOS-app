@@ -5,7 +5,8 @@ import { defaultHomeOf, isHouseLocation, serializeHouse, StockError, withStockWr
 import { stockRoute } from '@/lib/inventory-route'
 import { enforceRateLimit } from '@/lib/rate-limit'
 import { householdKeyFor, serverResolveDeps, type SharedRow } from '@/lib/scan-resolve'
-import { COMMITS_PER_MINUTE, CommitForbidden, parseCommit, planCommit, type CommitPlan } from '@/lib/scan-commit'
+import { COMMITS_PER_MINUTE, CommitForbidden, parseCommit, planCommit, recomputeShared, type CommitPlan, type RecomputeDeps, type SharedVersion } from '@/lib/scan-commit'
+import { logError } from '@/lib/error-log'
 import type { HouseholdChoice } from '@/lib/scan-rules'
 
 export const dynamic = 'force-dynamic'
@@ -58,14 +59,40 @@ async function execute(admin: SupabaseClient, plan: CommitPlan, userId: string):
     const { error } = await admin.from('household_product_choices').upsert(rows, { onConflict: 'household_key,code' })
     if (error) throw new Error(`household_product_choices upsert: ${error.message}`)
   }
-  for (const p of plan.updateProducts) {
-    const { error } = await admin
-      .from('product_codes')
-      .update({ root_key: p.root_key, food_type: p.food_type, confirmations: p.confirmations, updated_at: new Date().toISOString() })
-      .eq('code', p.code)
-    if (error) throw new Error(`product_codes update: ${error.message}`)
+  for (const code of plan.recomputeCodes) {
+    const r = await recomputeShared(recomputeDeps(admin), code)
+    // A escolha da casa já está gravada; a próxima gravação daquele código recalcula de novo.
+    if (r === 'GAVE_UP') await logError('api/scan/commit:recompute', new Error('product_codes mudou 3 vezes seguidas'), { userId, context: { code } })
   }
   return ids
+}
+
+function recomputeDeps(admin: SupabaseClient): RecomputeDeps {
+  return {
+    async read(code) {
+      const [p, c] = await Promise.all([
+        admin.from('product_codes').select('root_key, food_type, confirmations, updated_at').eq('code', code).maybeSingle(),
+        admin.from('household_product_choices').select('household_key, root_key, food_type').eq('code', code),
+      ])
+      if (p.error) throw new Error(`product_codes: ${p.error.message}`)
+      if (c.error) throw new Error(`household_product_choices: ${c.error.message}`)
+      const e = p.data as (SharedVersion & { confirmations: number | string }) | null
+      return {
+        entry: e ? { ...e, confirmations: Number(e.confirmations ?? 0) } : null,
+        choices: (c.data ?? []) as HouseholdChoice[],
+      }
+    },
+    async write(code, version, next) {
+      const { data, error } = await admin
+        .from('product_codes')
+        .update({ ...next, updated_at: new Date().toISOString() })
+        .eq('code', code)
+        .eq('updated_at', version)
+        .select('code')
+      if (error) throw new Error(`product_codes update: ${error.message}`)
+      return Array.isArray(data) && data.length > 0
+    },
+  }
 }
 
 export async function POST(req: Request) {

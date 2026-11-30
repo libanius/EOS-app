@@ -143,7 +143,8 @@ export type CommitPlan = {
   insertHoldings: NewHolding[]
   updateHoldings: Array<{ id: string; quantity: number }>
   upsertChoices: Array<{ household_key: string; code: string; root_key: string; food_type: string | null; decided_by: string }>
-  updateProducts: Array<{ code: string; root_key: string; food_type: string | null; confirmations: number }>
+  /** Códigos cuja memória do EOS a rota recalcula depois de gravar as escolhas (`recomputeShared`). */
+  recomputeCodes: string[]
 }
 
 export class CommitForbidden extends Error {}
@@ -161,10 +162,19 @@ export type PlanInput = {
   choices: Map<string, HouseholdChoice[]>
 }
 
-function foodTypeFor(root: string, line: CommitLine, product: SharedRow | null): string | null {
+/** Tipo de comida: o da linha; senão o da escolha desta casa; senão o do EOS; senão `outro` (§4.7). */
+function foodTypeFor(root: string, line: CommitLine, own: HouseholdChoice | undefined, product: SharedRow | null): string | null {
+  if (root !== 'comida') return null
+  return knownFoodType(root, line, own, product) ?? 'outro'
+}
+
+/** O tipo que se sabe (linha, casa, EOS), ou null. */
+function knownFoodType(root: string, line: CommitLine, own: HouseholdChoice | undefined, product: SharedRow | null): string | null {
   if (root !== 'comida') return null
   const ok = (v: string | null | undefined) => (v && (FOOD_TYPES as readonly string[]).includes(v) ? v : null)
-  return ok(line.foodType) ?? (product && product.root_key === 'comida' ? ok(product.food_type) : null) ?? 'outro'
+  return ok(line.foodType)
+    ?? (own && own.root_key === 'comida' ? ok(own.food_type) : null)
+    ?? (product && product.root_key === 'comida' ? ok(product.food_type) : null)
 }
 
 const isCountUnit = (u: string | null) => u === null || u === 'un'
@@ -172,7 +182,7 @@ const isCountUnit = (u: string | null) => u === null || u === 'un'
 export function planCommit(input: PlanInput): CommitPlan {
   const { request, locationId, userId, householdKey } = input
   const plan: CommitPlan = {
-    written: [], pending: [], insertProducts: [], insertHoldings: [], updateHoldings: [], upsertChoices: [], updateProducts: [],
+    written: [], pending: [], insertProducts: [], insertHoldings: [], updateHoldings: [], upsertChoices: [], recomputeCodes: [],
   }
   // Estado simulado: linhas seguintes veem o que as anteriores gravaram.
   const items: PlanHolding[] = input.items.map(i => ({ ...i }))
@@ -194,10 +204,10 @@ export function planCommit(input: PlanInput): CommitPlan {
       /* ── Entrada ── */
       if (line.code && !product && !line.name) return pend(index, 'INVALID')
       if (!line.code && !line.name) return pend(index, 'INVALID')
-      const foodType = foodTypeFor(root, line, product)
+      const own = line.code ? (choices.get(line.code) ?? []).find(c => c.household_key === householdKey) : undefined
+      const foodType = foodTypeFor(root, line, own, product)
 
       // Pronta? Pelo que o servidor sabe (§4.7 passo 3).
-      const own = line.code ? (choices.get(line.code) ?? []).find(c => c.household_key === householdKey) : undefined
       let source: ResultSource = 'PERSON'
       if (own && own.root_key === root) source = 'HOUSEHOLD'
       else if (product && product.root_key === root) source = 'SHARED'
@@ -277,11 +287,9 @@ export function planCommit(input: PlanInput): CommitPlan {
         throw new CommitForbidden('Item fora da sua casa.')
       }
     } else {
-      // Tipo de comida só quando se sabe (a linha ou a memória do EOS); sem ele, toda a raiz.
-      const knownType = root === 'comida'
-        ? [line.foodType, product?.root_key === 'comida' ? product.food_type : null]
-            .find(v => !!v && (FOOD_TYPES as readonly string[]).includes(v)) ?? null
-        : null
+      // Tipo de comida só quando se sabe (linha, casa, EOS); sem ele, toda a raiz.
+      const own = line.code ? (choices.get(line.code) ?? []).find(c => c.household_key === householdKey) : undefined
+      const knownType = knownFoodType(root, line, own, product)
       const t = exitTarget({
         holdings: items, locations: input.locations, code: line.code, root,
         foodType: knownType, locationId, profileId: userId,
@@ -322,14 +330,36 @@ export function planCommit(input: PlanInput): CommitPlan {
 
   plan.updateHoldings = Array.from(updated.entries()).map(([id, quantity]) => ({ id, quantity }))
 
-  // Memória do EOS: só muda com 2 casas concordando (§3.8, sharedUpdate).
-  for (const code of Array.from(touchedCodes)) {
-    const p = products.get(code)
-    if (!p) continue
-    const next = sharedUpdate({ root_key: p.root_key, food_type: p.food_type, confirmations: p.confirmations }, choices.get(code) ?? [])
-    if (next.changed || next.confirmations !== p.confirmations) {
-      plan.updateProducts.push({ code, root_key: next.root_key, food_type: next.food_type, confirmations: next.confirmations })
-    }
-  }
+  plan.recomputeCodes = Array.from(touchedCodes)
   return plan
+}
+
+/* ── Memória do EOS com conferência de versão (§4.7 passo 6) ───────────── */
+
+export type SharedVersion = { root_key: string; food_type: string | null; confirmations: number; updated_at: string }
+
+export type RecomputeDeps = {
+  /** Lê agora a entrada do EOS e TODAS as escolhas daquele código. */
+  read: (code: string) => Promise<{ entry: SharedVersion | null; choices: HouseholdChoice[] }>
+  /** Grava só se a entrada ainda está na versão lida; `false` = outra casa mudou no meio. */
+  write: (code: string, version: string, next: { root_key: string; food_type: string | null; confirmations: number }) => Promise<boolean>
+}
+
+export const RECOMPUTE_TRIES = 3
+
+/**
+ * Recalcula a entrada do EOS depois que a escolha desta casa já foi gravada.
+ * Lê de novo (nunca um retrato de antes da escolha) e grava com conferência de
+ * versão: duas casas gravando ao mesmo tempo nunca perdem uma à outra.
+ */
+export async function recomputeShared(deps: RecomputeDeps, code: string): Promise<'UNCHANGED' | 'UPDATED' | 'GAVE_UP'> {
+  for (let i = 0; i < RECOMPUTE_TRIES; i++) {
+    const { entry, choices } = await deps.read(code)
+    if (!entry) return 'UNCHANGED'
+    const next = sharedUpdate({ root_key: entry.root_key, food_type: entry.food_type, confirmations: entry.confirmations }, choices)
+    if (!next.changed && next.confirmations === entry.confirmations) return 'UNCHANGED'
+    const ok = await deps.write(code, entry.updated_at, { root_key: next.root_key, food_type: next.food_type, confirmations: next.confirmations })
+    if (ok) return 'UPDATED'
+  }
+  return 'GAVE_UP'
 }

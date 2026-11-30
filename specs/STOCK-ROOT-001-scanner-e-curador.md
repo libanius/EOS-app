@@ -315,16 +315,17 @@ Em `lib/scan-commit.ts` (o plano, puro: o que gravar para cada linha) e `app/api
 
 **Para cada linha de Entrada:**
 1. **Raiz** conferida com `checkRoot` (§4.6): inválida → pendente `INVALID`.
-2. **Produto:** com código, o da memória do EOS. **Sem entrada lá** (o curador falhou e a pessoa escolheu a raiz), cria a entrada com `name` (1 a 120 caracteres; sem nome → `INVALID`), `source: PERSON`, `confidence` nula. Sem código: nome, marca e tamanho da linha.
-3. **Pronta?** `readyToSave` (§4.4) com o que o servidor sabe, não com o que o cliente diz:
+2. **Tipo de comida** (raiz `comida`): o da linha; senão o da **escolha desta casa**; senão o da memória do EOS; senão `outro`. A correção da casa vale antes da memória de todos (§3.6, §3.8), também na Saída.
+3. **Produto:** com código, o da memória do EOS. **Sem entrada lá** (o curador falhou e a pessoa escolheu a raiz), cria a entrada com `name` (1 a 120 caracteres; sem nome → `INVALID`), `source: PERSON`, `confidence` nula. Sem código: nome, marca e tamanho da linha.
+4. **Pronta?** `readyToSave` (§4.4) com o que o servidor sabe, não com o que o cliente diz:
    - escolha desta casa igual à raiz → `HOUSEHOLD`;
    - raiz igual à do EOS → `SHARED`;
    - raiz diferente (a pessoa trocou) ou produto sem código → `PERSON`;
    - remédio = o da memória do EOS **ou** raiz `remedios-reserva`.
    Não pronta e sem `confirmed` → pendente `NEEDS_CONFIRM` (CA 5, CA 6). Com `confirmed`, grava.
-4. **Quantidade:** `entryQuantity` (§4.4) com o tamanho da embalagem (o `size` da linha vence o do banco). Faltou peso ou volume → pendente `NEEDS_SIZE` com `needs`.
-5. **Onde:** `entryTarget` (mesmo código, mesmo lugar, mesma conta) → **soma** com `applyEntry`; medidas que não se convertem → cria item novo. Senão **cria** o item: dono = quem grava; nome = nome do produto (até 80 caracteres); `brand`; `barcode`; `food_type`; `kind` e categoria do catálogo (`categoryOf`, como a folha Novo item); `provenance: MANUAL` com `provenance_ref: 'scanner'` (a pessoa registrou; nenhuma migração para uma origem nova).
-6. **Escolha da casa e memória do EOS** (só na Entrada e só com código): grava ou troca `household_product_choices` da casa (raiz, tipo, quem decidiu). Depois recalcula a entrada do EOS com `sharedUpdate` (§4.4) a partir de **todas** as escolhas daquele código e grava raiz, tipo e `confirmations` se mudaram.
+5. **Quantidade:** `entryQuantity` (§4.4) com o tamanho da embalagem (o `size` da linha vence o do banco). Faltou peso ou volume → pendente `NEEDS_SIZE` com `needs`.
+6. **Onde:** `entryTarget` (mesmo código, mesmo lugar, mesma conta) → **soma** com `applyEntry`; medidas que não se convertem → cria item novo. Senão **cria** o item: dono = quem grava; nome = nome do produto (até 80 caracteres); `brand`; `barcode`; `food_type`; `kind` e categoria do catálogo (`categoryOf`, como a folha Novo item); `provenance: MANUAL` com `provenance_ref: 'scanner'` (a pessoa registrou; nenhuma migração para uma origem nova).
+7. **Escolha da casa e memória do EOS** (só na Entrada e só com código): grava ou troca `household_product_choices` da casa (raiz, tipo, quem decidiu). **Depois** de gravar a escolha, relê a entrada do EOS e **todas** as escolhas daquele código, recalcula com `sharedUpdate` (§4.4) e grava raiz, tipo e `confirmations` se mudaram, **com conferência de versão** (`updated_at`): se outra casa mudou a entrada no meio, relê e recalcula, até 3 vezes. Assim duas casas gravando o mesmo código ao mesmo tempo nunca perdem uma a escolha da outra (as travas do Estoque são por conta e não protegem casas diferentes). Se as 3 tentativas falharem, a escolha da casa fica gravada, o erro vai para o registro, e a próxima gravação daquele código recalcula.
 
 **Para cada linha de Saída:**
 1. `holdingId` informado: tem de ser item da casa **com o mesmo código ou da mesma raiz**; senão → 403.
