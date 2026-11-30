@@ -215,11 +215,14 @@ export function lineReady(line: CartLine, mode: Mode, preview?: ExitPreview): bo
 
 export type CommitBody = { mode: Mode; locationId: string; lines: Array<Record<string, unknown>> }
 
+/** Uma linha enviada: o código e quantas embalagens foram no pedido. */
+export type Sent = { code: string; qty: number }
+
 /** O pedido a `/api/scan/commit` e a ordem das linhas enviadas (o `index` da resposta). */
-export function commitRequest(lines: CartLine[], mode: Mode, locationId: string, ready: (l: CartLine) => boolean): { body: CommitBody; sent: string[] } {
+export function commitRequest(lines: CartLine[], mode: Mode, locationId: string, ready: (l: CartLine) => boolean): { body: CommitBody; sent: Sent[] } {
   const go = lines.filter(ready)
   return {
-    sent: go.map(l => l.code),
+    sent: go.map(l => ({ code: l.code, qty: l.qty })),
     body: {
       mode,
       locationId,
@@ -248,38 +251,47 @@ export type CommitResponse = {
 
 export type CommitSummary = { written: number; shorts: Array<{ name: string; short: number; unit: string | null }> }
 
-/** Tira da lista o que foi gravado; as pendentes ganham a pergunta do servidor. */
-export function applyCommit(lines: CartLine[], sent: string[], res: CommitResponse): { lines: CartLine[]; summary: CommitSummary } {
-  const done = new Set<string>()
+/**
+ * Tira da lista o que foi gravado; as pendentes ganham a pergunta do servidor.
+ * Leitura feita enquanto gravava não se perde (Codex P2, PR #53): a linha
+ * gravada fica com o que passou da quantidade enviada.
+ */
+export function applyCommit(lines: CartLine[], sent: Sent[], res: CommitResponse): { lines: CartLine[]; summary: CommitSummary } {
+  const done = new Map<string, number>()
   const shorts: CommitSummary['shorts'] = []
   for (const w of res.written) {
-    const code = sent[w.index]
-    if (!code) continue
-    done.add(code)
+    const s = sent[w.index]
+    if (!s) continue
+    done.set(s.code, s.qty)
     if (w.short && w.short > 0) {
-      const l = lines.find(x => x.code === code)
-      shorts.push({ name: l?.answer?.product?.name ?? code, short: w.short, unit: w.unit })
+      const l = lines.find(x => x.code === s.code)
+      shorts.push({ name: l?.answer?.product?.name ?? s.code, short: w.short, unit: w.unit })
     }
   }
   const pendingBy = new Map<string, Pending>()
   for (const p of res.pending) {
-    const code = sent[p.index]
-    if (code) pendingBy.set(code, p)
+    const s = sent[p.index]
+    if (s) pendingBy.set(s.code, p)
   }
-  const next = lines
-    .filter(l => !done.has(l.code))
-    .map(l => {
-      const p = pendingBy.get(l.code)
-      if (!p) return l
-      // A pergunta é nova: a resposta antiga (item, quantidade) não vale mais.
-      return {
-        ...l, server: p,
-        holdingId: p.reason === 'ASK' || p.reason === 'CONFIRM_ROOT' ? null : l.holdingId,
-        amount: p.reason === 'NEEDS_AMOUNT' ? null : l.amount,
-        size: p.reason === 'NEEDS_SIZE' ? null : l.size,
-        confirmed: p.reason === 'NEEDS_CONFIRM' ? false : l.confirmed,
-      }
+  const next: CartLine[] = []
+  for (const l of lines) {
+    const sentQty = done.get(l.code)
+    if (sentQty !== undefined) {
+      // Gravada: só fica o que foi lido depois de enviar.
+      if (l.qty > sentQty) next.push({ ...l, qty: l.qty - sentQty, server: null, holdingId: null, amount: null })
+      continue
+    }
+    const p = pendingBy.get(l.code)
+    if (!p) { next.push(l); continue }
+    // A pergunta é nova: a resposta antiga (item, quantidade) não vale mais.
+    next.push({
+      ...l, server: p,
+      holdingId: p.reason === 'ASK' || p.reason === 'CONFIRM_ROOT' ? null : l.holdingId,
+      amount: p.reason === 'NEEDS_AMOUNT' ? null : l.amount,
+      size: p.reason === 'NEEDS_SIZE' ? null : l.size,
+      confirmed: p.reason === 'NEEDS_CONFIRM' ? false : l.confirmed,
     })
+  }
   return { lines: next, summary: { written: done.size, shorts } }
 }
 

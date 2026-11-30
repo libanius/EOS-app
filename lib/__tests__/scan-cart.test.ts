@@ -180,7 +180,7 @@ describe('commitRequest / applyCommit', () => {
     let lines = readOne()
     lines = addRead(lines, PILHAS, null, 5000).lines // ainda consultando
     const { body: b, sent } = commitRequest(lines, 'in', 'casa', l => lineReady(l, 'in'))
-    expect(sent).toEqual([FEIJAO14])
+    expect(sent).toEqual([{ code: FEIJAO14, qty: 1 }])
     expect(b).toEqual({ mode: 'in', locationId: 'casa', lines: [{ code: FEIJAO14, root: 'comida', qty: 1, confirmed: false, food_type: 'feijao', name: 'Feijão Camil 1 kg', brand: 'Camil' }] })
   })
   it('Entrada leva o tamanho dito; Saída leva o item e a quantidade', () => {
@@ -194,7 +194,7 @@ describe('commitRequest / applyCommit', () => {
   it('gravadas saem; pendentes ganham a pergunta; o que faltou vira aviso (S10)', () => {
     let lines = readOne()
     lines = applyResolve(addRead(lines, PILHAS, null, 5000).lines, PILHAS14, { http: 200, body: body({ code: PILHAS14, root: { key: 'pilhas', pt: 'Pilhas', en: 'Batteries' }, food_type: null, product: { ...body().product!, name: 'Pilhas AA' } }) })
-    const sent = [PILHAS14, FEIJAO14]
+    const sent = [{ code: PILHAS14, qty: 1 }, { code: FEIJAO14, qty: 1 }]
     const r = applyCommit(lines, sent, {
       written: [{ index: 0, action: 'REMOVED', holdingId: 'p', quantity: 0, unit: 'un', short: 2 }],
       pending: [{ index: 1, reason: 'NEEDS_SIZE', needs: 'mass' }],
@@ -203,11 +203,21 @@ describe('commitRequest / applyCommit', () => {
     expect(r.lines[0].server).toEqual({ index: 1, reason: 'NEEDS_SIZE', needs: 'mass' })
     expect(r.summary).toEqual({ written: 1, shorts: [{ name: 'Pilhas AA', short: 2, unit: 'un' }] })
   })
+  it('leitura feita enquanto gravava fica na lista (Codex P2)', () => {
+    // Enviou 1; durante a gravação a câmera leu mais 2 da mesma lata.
+    const lines = setQty(readOne(), FEIJAO14, 3)
+    const r = applyCommit(lines, [{ code: FEIJAO14, qty: 1 }], {
+      written: [{ index: 0, action: 'CREATED', holdingId: 'h', quantity: 1, unit: 'kg' }], pending: [],
+    })
+    expect(r.lines).toHaveLength(1)
+    expect(r.lines[0]).toMatchObject({ code: FEIJAO14, qty: 2, status: 'READY', server: null })
+    expect(r.summary.written).toBe(1)
+  })
   it('pergunta nova apaga a resposta velha', () => {
     const lines = setHolding(readOne(), FEIJAO14, 'velho')
-    const r = applyCommit(lines, [FEIJAO14], { written: [], pending: [{ index: 0, reason: 'ASK', options: [] }] })
+    const r = applyCommit(lines, [{ code: FEIJAO14, qty: 1 }], { written: [], pending: [{ index: 0, reason: 'ASK', options: [] }] })
     expect(r.lines[0].holdingId).toBeNull()
-    const c = applyCommit(chooseRoot(readOne(), FEIJAO14, { key: 'comida', pt: '', en: '' }, 'feijao'), [FEIJAO14], { written: [], pending: [{ index: 0, reason: 'NEEDS_CONFIRM' }] })
+    const c = applyCommit(chooseRoot(readOne(), FEIJAO14, { key: 'comida', pt: '', en: '' }, 'feijao'), [{ code: FEIJAO14, qty: 1 }], { written: [], pending: [{ index: 0, reason: 'NEEDS_CONFIRM' }] })
     expect(c.lines[0].confirmed).toBe(false)
   })
 })

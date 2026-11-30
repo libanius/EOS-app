@@ -147,7 +147,7 @@ export default function ScannerSheet({ lang, house, onClose, onHouse }: Props) {
   }, [house.me])
 
   /* ── Consulta ao servidor (uma por código) ── */
-  const resolve = useCallback(async (code: string, format: string | null, name?: string) => {
+  const resolve = useCallback(async (code: string, _format: string | null, name?: string) => {
     if (inflight.current.has(code)) return
     const fromCache = () => {
       const c = cacheGet(cacheRef.current, code)
@@ -158,7 +158,8 @@ export default function ScannerSheet({ lang, house, onClose, onHouse }: Props) {
     try {
       const res = await fetch('/api/scan/resolve', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code, format, ...(name ? { name } : {}) }),
+        // O código já está normalizado (14 dígitos): o formato do leitor não vai junto (§4.8).
+        body: JSON.stringify({ code, ...(name ? { name } : {}) }),
       })
       const body = (await res.json().catch(() => null)) as unknown
       if (res.status === 503) return fromCache()

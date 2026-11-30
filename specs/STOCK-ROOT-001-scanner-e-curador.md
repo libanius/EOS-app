@@ -198,7 +198,7 @@ Todas em `lib/scan-rules.ts`, sem rede e sem banco (v1.1, D-248).
 - **`normalizeGtin(raw, format?)`** → 14 dígitos ou `null`.
   - Aceita só dígitos (espaço e hífen são retirados); 8, 12, 13 ou 14 dígitos; completa com zeros à esquerda até 14.
   - Confere o dígito verificador GS1 (módulo 10). Errado → `null` (S3). Só zeros → `null`.
-  - **UPC-E** (`format = 'UPC_E'`, 8 dígitos, começando com 0 ou 1) é **expandido para UPC-A** antes: a mesma lata impressa em UPC-E e em UPC-A tem de ser o mesmo código. Sem `format`, 8 dígitos são EAN-8.
+  - **UPC-E** (`format = 'UPC_E'`, 8 dígitos, começando com 0 ou 1) é **expandido para UPC-A** antes: a mesma lata impressa em UPC-E e em UPC-A tem de ser o mesmo código. Sem `format`, 8 dígitos são EAN-8. `UPC_E` com outro tamanho que não 8 é ignorado: o código já veio expandido (a folha manda o código já normalizado, ROOT-T06).
 - **`resolveOrder({ code, household, shared, online })`** → o próximo passo da cadeia §3.6:
   - escolha da casa → `HOUSEHOLD`; senão entrada do EOS → `SHARED`; senão, com rede → `LOOKUP` com os bancos na ordem **OFF → openFDA → UPCitemdb**; sem rede → `OFFLINE` ("a classificar", S8).
   - **openFDA só entra na lista se o código for de remédio dos EUA** (UPC-A com sistema 3, ou seja, o código de 14 dígitos começa com `003`); para os demais, consultar seria gasto à toa.
@@ -370,7 +370,7 @@ Em `lib/scan-cart.ts` (a lista, pura: o que cada leitura e cada toque fazem, com
 | Erro | 429, 500 | a mensagem e "Tentar de novo" |
 
 - **Trocar a raiz:** tocar na raiz de uma linha pronta, ou numa opção, escolhe a raiz e marca `confirmed`. "Outra" abre a lista do catálogo e um campo para um nome genérico, que vira `custom:` e é conferido pelo servidor. Raiz `comida` sem tipo pede o tipo (os tipos de comida da folha Novo item).
-- **Uma chamada a `/api/scan/resolve` por código**, não por leitura. A linha guarda o produto, a raiz, o tipo e as opções.
+- **Uma chamada a `/api/scan/resolve` por código**, não por leitura, com o código **já normalizado** (14 dígitos) e **sem `format`**. A linha guarda o produto, a raiz, o tipo e as opções.
 
 **Sem rede** (S7, S8, CA 11):
 - O aparelho guarda as respostas já vistas (`READY` e `CONFIRM` com raiz) em `localStorage`, por conta (`eos.scan.known.v1.<conta>`), até **300 códigos** (o mais antigo sai). Ficam só código, produto e raiz; nada do Estoque.
@@ -392,7 +392,7 @@ A escolha vai como `holdingId`. O servidor confere de novo ao gravar.
   - com o peso, o volume ou a quantidade que faltava, quando o servidor pediu.
 - O botão diz "Concluir (N prontos)"; as outras ficam.
 - Depois:
-  - as linhas gravadas saem da lista;
+  - as linhas gravadas saem da lista. **O que foi lido enquanto gravava não se perde:** a lista guarda a quantidade enviada de cada linha, e se a mesma linha ganhou leituras durante a gravação, ela fica só com o que veio depois;
   - as pendentes ganham a pergunta do servidor (§4.7): `NEEDS_SIZE` pede o peso ou o volume de cada embalagem; `ASK` e `CONFIRM_ROOT` mostram as opções; `NEEDS_AMOUNT` pede quanto saiu; `NONE` diz "A casa não tem isto";
   - o Estoque atrás da folha atualiza.
 - Mensagem: "N gravados"; na Saída, o que faltou: "Saíram 3, havia 2" (S10).
