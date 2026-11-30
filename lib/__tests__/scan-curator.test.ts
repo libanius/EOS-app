@@ -66,6 +66,10 @@ describe('checkCurator', () => {
     expect(checkCurator({ root: 'remedios-reserva', is_medicine: false, confidence: 0.99 }, { brand: null, isMedicine: true }).isMedicine).toBe(true)
     expect(checkCurator({ root: 'remedios-reserva', is_medicine: true, confidence: 0.99 }, { brand: null, isMedicine: false }).isMedicine).toBe(true)
   })
+  it('raiz de remédio é sempre remédio, mesmo se o modelo disser que não (Codex P2)', () => {
+    expect(checkCurator({ root: 'remedios-reserva', confidence: 0.99 }, { brand: null, isMedicine: false }).isMedicine).toBe(true)
+    expect(checkCurator({ root: 'remedios-reserva', is_medicine: false, confidence: 0.99 }, { brand: null, isMedicine: false }).isMedicine).toBe(true)
+  })
   it('confiança fora de 0–1 ou não-número vira 0', () => {
     for (const c of [1.2, -0.1, '0.9', null, Number.NaN]) {
       expect(checkCurator({ root: 'comida', confidence: c }, IN).confidence).toBe(0)

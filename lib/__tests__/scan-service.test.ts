@@ -97,6 +97,13 @@ describe('scanResolve — já conhecido', () => {
     const s = setup({ shared: sharedFeijao, choice: { root_key: 'comida', food_type: 'arroz' } })
     expect((await scanResolve(s.deps, req())).body).toMatchObject({ status: 'READY', source: 'HOUSEHOLD', food_type: 'arroz', product: { name: 'Feijão Carioca Kicaldo' } })
   })
+  it('correção da casa para outra raiz própria usa o rótulo dela, não o nome do EOS (Codex P2)', async () => {
+    const fio = { ...sharedFeijao, root_key: 'custom:fio', generic_name: 'fio', food_type: null }
+    const r = await scanResolve(setup({ shared: fio, choice: { root_key: 'custom:corda', food_type: null } }).deps, req())
+    expect(r.body).toMatchObject({ root: { key: 'custom:corda', pt: 'Corda' }, options: [{ key: 'custom:corda', pt: 'Corda' }] })
+    const same = await scanResolve(setup({ shared: fio, choice: { root_key: 'custom:fio', food_type: null } }).deps, req())
+    expect(same.body).toMatchObject({ root: { key: 'custom:fio', pt: 'Fio' } })
+  })
   it('remédio do EOS confirma; o da casa entra pronto', async () => {
     const med = { ...sharedFeijao, code: DRUG, root_key: 'remedios-reserva', food_type: null, is_medicine: true, confidence: 0.99, confirmations: 4 }
     expect((await scanResolve(setup({ shared: med }).deps, req(DRUG))).body).toMatchObject({ status: 'CONFIRM', reason: 'MEDICINE' })
@@ -136,6 +143,12 @@ describe('scanResolve — novo, pelo banco', () => {
     const r = await scanResolve(s.deps, req(DRUG))
     expect(r.body).toMatchObject({ status: 'CONFIRM', reason: 'MEDICINE', product: { is_medicine: true } })
     expect(s.inserted[0]).toMatchObject({ is_medicine: true, source: 'OPENFDA', image_url: null })
+  })
+  it('nome dado pela pessoa classificado como remédio: CONFIRM e gravado como remédio (Codex P2)', async () => {
+    const s = setup({ curator: { root: 'remedios-reserva', is_medicine: false, confidence: 0.97 } })
+    const r = await scanResolve(s.deps, req(FOOD, 'Paracetamol 500'))
+    expect(r.body).toMatchObject({ status: 'CONFIRM', reason: 'MEDICINE', product: { is_medicine: true } })
+    expect(s.inserted[0]).toMatchObject({ is_medicine: true, root_key: 'remedios-reserva' })
   })
   it('raiz com marca recusada: CONFIRM sem raiz, nada gravado (S17, CA 12)', async () => {
     const s = setup({ answers: { OFF: { status: 'FOUND', product: offProduct } }, curator: { root: 'custom:feijao-kicaldo', confidence: 0.97 } })

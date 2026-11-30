@@ -112,7 +112,8 @@ export function checkCurator(raw: unknown, input: Pick<CuratorInput, 'brand' | '
     genericName: generic,
     foodType,
     confidence: clamp01(r.confidence),
-    isMedicine: input.isMedicine || r.is_medicine === true,
+    // Raiz de remédio é remédio, diga o modelo o que disser (Codex P2, PR #51).
+    isMedicine: input.isMedicine || r.is_medicine === true || root === 'remedios-reserva',
     alternatives: alts,
   }
 }

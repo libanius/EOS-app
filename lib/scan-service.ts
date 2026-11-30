@@ -161,7 +161,9 @@ export async function scanResolve(
     const out = await resolveCode(deps.resolve, { code, userId, householdKey: input.householdKey })
     if (out.kind === 'HOUSEHOLD') {
       return answer({
-        code, product: viewOfShared(out.shared), root: out.choice.root_key, genericName: out.shared.generic_name,
+        // O nome genérico do EOS só vale para a mesma raiz; a correção da casa tem rótulo próprio (Codex P2, PR #51).
+        code, product: viewOfShared(out.shared), root: out.choice.root_key,
+        genericName: out.choice.root_key === out.shared.root_key ? out.shared.generic_name : null,
         foodType: out.choice.food_type, source: 'HOUSEHOLD', options: [],
       })
     }

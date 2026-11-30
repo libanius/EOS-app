@@ -273,14 +273,14 @@ Em `lib/scan-curator.ts` (pedido ao modelo e conferência da resposta), `lib/sca
 - `root` do catálogo → aceita. `custom:` (ou nome solto) → vira `customKey(nome)`; se o nome for **idêntico** a uma raiz do catálogo (`catalogRootByName`), vira essa raiz.
 - **Raiz própria recusada** (S17, CA 12) se tiver: algarismo; unidade (g, kg, mg, ml, l, oz, lb, gal, ct, pack, un); **alguma palavra da marca** com 3 letras ou mais; mais de 4 palavras ou mais de 40 caracteres. Recusada → `root = null`.
 - `food_type` só fica se a raiz for `comida` e o tipo estiver em `FOOD_TYPES`; `comida` sem tipo válido → `outro`.
-- `is_medicine` = o do banco **ou** o do curador: o curador nunca transforma "remédio" em "não remédio" (§3.7).
+- `is_medicine` = o do banco **ou** o do curador **ou** a raiz aceita ser `remedios-reserva`: o curador nunca transforma "remédio" em "não remédio" (§3.7), nem classifica como remédio dizendo que não é.
 - `confidence` fora de 0–1 ou não-número → 0. `generic_name` até 60 caracteres.
 - Alternativas: mesma conferência, sem repetir a raiz, no máximo 2.
 
 **A rota**, depois do login (401) e do código válido (`normalizeGtin`; inválido → 422):
 1. **Limite por conta: 60 leituras por minuto** (429).
 2. `resolveCode` (§4.5) para a casa de quem pede.
-   - `HOUSEHOLD` → raiz e tipo da casa, produto da memória do EOS, `source: HOUSEHOLD`.
+   - `HOUSEHOLD` → raiz e tipo da casa, produto da memória do EOS, `source: HOUSEHOLD`. O nome genérico do EOS só rotula a raiz quando a casa escolheu a mesma raiz; correção para outra raiz própria usa as palavras da chave dela.
    - `SHARED` → a entrada do EOS, `source: SHARED`.
    - `FOUND` → curador com os dados do banco.
    - `NOT_FOUND` sem `name` → `status: ASK_NAME`. **Com `name`** (1 a 120 caracteres) → curador só com o nome; os bancos não são consultados de novo.
