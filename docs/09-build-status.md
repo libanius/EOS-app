@@ -1,5 +1,9 @@
 # 09 — Build Status
 
+## Operational handoff 2026-11-30 — ROOT-T03 (bancos públicos e a cadeia)
+
+`lib/scan-banks.ts` (Open Food Facts, openFDA, UPCitemdb) e `lib/scan-resolve.ts` (casa → memória do EOS → bancos, com limites no Postgres e cache de 15 min). Spec v1.2 §4.5 (D-249). Nada no app chama isto ainda e nada é gravado. `OPENFDA_API_KEY` é opcional. Próximo: ROOT-T04 (curador + `POST /api/scan/resolve`).
+
 ## Operational handoff 2026-11-30 — ROOT-T02 (regras do scanner)
 
 Migração `stock_root` aplicada em produção (PR #48). Regras puras do scanner em `lib/scan-rules.ts` com 54 testes; o spec passa a v1.1 (§4.4 escrito por inteiro, D-248). Nada no app chama estas funções ainda. Próximo: ROOT-T03 (cadeia de resolução e clientes do Open Food Facts, openFDA e UPCitemdb).

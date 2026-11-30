@@ -1,6 +1,14 @@
 # 08 — Decisions Log
 
 
+## D-249 — Bancos públicos: formato, limites e o que vira "a classificar" (2026-11-30)
+
+**Contexto**: na ROOT-T03, o spec dizia quais bancos consultar, mas não como ler cada um, quanto gastar nem o que fazer quando um falha.
+
+**Decisão** (spec v1.2 §4.5, Regra 4 antes do código): cada banco recebe o código no formato dele (13 dígitos; 12 para o openFDA); respostas viram FOUND, NOT_FOUND, LIMITED ou UNAVAILABLE em até 4 s. Limites do EOS ficam abaixo dos deles e são contados no Postgres: conta 20/min e 100/dia; Open Food Facts 90/min; openFDA 200/min e 900/dia; UPCitemdb 6/min e 95/dia. Banco fora do ar sem nenhum achado → "a classificar"; limite ou ninguém conhece → "qual o nome?". Cache de 15 min na instância; o que dura é a memória do EOS. Foto só https do Open Food Facts. User-Agent com o endereço do app, não um e-mail. A rota `/api/scan/resolve` vai para a ROOT-T04 junto do curador, porque sem curador ela não tem raiz para devolver.
+
+---
+
 ## D-248 — Regras do scanner escritas por inteiro (2026-11-30)
 
 **Contexto**: na ROOT-T02, o §4.4 do STOCK-ROOT-001 v1.0 só nomeava as funções. Escrever o código exigiria decidir sozinho seis pontos que o spec não dizia.
