@@ -32,6 +32,8 @@ export type ApiItem = {
   foodType: string | null
   mealsOverride: number | null
   provenance: string
+  /** GTIN-14 de quem entrou pelo scanner (STOCK-ROOT-001). */
+  barcode?: string | null
   meals: MealsEstimate | null
   ownerName: string
   createdByName: string | null

@@ -45,7 +45,8 @@ export function normalizeGtin(raw: unknown, format?: string | null): string | nu
   if (typeof raw !== 'string') return null
   let digits = raw.replace(/[\s-]/g, '')
   if (!/^\d+$/.test(digits)) return null
-  if (format === 'UPC_E') {
+  // UPC_E só vale para os 8 dígitos impressos; com outro tamanho o código já veio expandido.
+  if (format === 'UPC_E' && digits.length === 8) {
     const a = upcEToUpcA(digits)
     if (!a) return null
     digits = a

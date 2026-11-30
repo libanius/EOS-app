@@ -33,7 +33,7 @@ export const FOOD_TYPE_LABEL: Record<FoodType, { pt: string; en: string }> = {
 
 const T = {
   pt: {
-    newTitle: 'Novo item', name: 'Nome', namePh: 'Ex.: Galão de água, Rádio Midland',
+    newTitle: 'Novo item', scan: 'Escanear código de barras', name: 'Nome', namePh: 'Ex.: Galão de água, Rádio Midland',
     custom: 'Item livre: entra no estoque e no Pilot, mas não cobre Sinal.',
     kindIs: 'Conta como:', change: 'Trocar',
     packs: 'Embalagens', size: 'Tamanho de cada', total: 'Total', qty: 'Quantidade', unit: 'Unidade',
@@ -49,7 +49,7 @@ const T = {
     covers: 'Isto cobre um item do Plano?', coversIs: (n: string) => `Cobre o item do Plano: ${n}`,
   },
   en: {
-    newTitle: 'New item', name: 'Name', namePh: 'E.g.: Water jug, Midland radio',
+    newTitle: 'New item', scan: 'Scan a barcode', name: 'Name', namePh: 'E.g.: Water jug, Midland radio',
     custom: 'Free-form item: it goes into stock and the Pilot sees it, but it does not cover a Signal.',
     kindIs: 'Counts as:', change: 'Change',
     packs: 'Packages', size: 'Size of each', total: 'Total', qty: 'Quantity', unit: 'Unit',
@@ -77,6 +77,8 @@ type Props = {
   initialResourceKey?: string
   initialLabel?: string
   onClose: () => void
+  /** Novo item: abre o scanner no lugar desta folha (STOCK-ROOT-001 §3.1). */
+  onScan?: () => void
   onSave: (payload: ItemPayload, id: string | null) => Promise<string | null>
   onRemove: (id: string) => Promise<string | null>
 }
@@ -84,7 +86,7 @@ type Props = {
 const num = (s: string) => Number(s.replace(',', '.'))
 const isNum = (s: string) => s.trim() !== '' && Number.isFinite(num(s)) && num(s) >= 0
 
-export default function StockItemSheet({ lang, house, item, defaultLocationId, initialResourceKey, initialLabel, onClose, onSave, onRemove }: Props) {
+export default function StockItemSheet({ lang, house, item, defaultLocationId, initialResourceKey, initialLabel, onClose, onScan, onSave, onRemove }: Props) {
   const t = T[lang]
   const titleRef = useRef<HTMLHeadingElement>(null)
   const editing = item !== null
@@ -207,6 +209,9 @@ export default function StockItemSheet({ lang, house, item, defaultLocationId, i
       <div className="st-sheet" role="dialog" aria-modal="true" aria-labelledby="st-item-title" onClick={e => e.stopPropagation()}>
         <div className="st-grip" aria-hidden="true" />
         <h2 id="st-item-title" ref={titleRef} tabIndex={-1}>{editing ? item.label : t.newTitle}</h2>
+        {!editing && onScan && (
+          <button type="button" className="st-btn block" onClick={onScan}>▥ {t.scan}</button>
+        )}
         {showOwner && <p className="st-meta">{t.owner(item.ownerName || '—')}</p>}
         {item?.provenance === 'BACKFILL' && <p className="st-note">{t.informed}</p>}
         {bagLocation && <p className="st-note">{t.bag}</p>}

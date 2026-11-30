@@ -53,6 +53,10 @@ describe('normalizeGtin', () => {
     expect(normalizeGtin('01234543', 'UPC_E')).toBe('00012340000053')
     expect(normalizeGtin('01234589', 'UPC_E')).toBe('00012345000089')
   })
+  it('UPC_E com o código já expandido (14 dígitos) não expande de novo (Codex P2, PR #53)', () => {
+    expect(normalizeGtin('00042100005264', 'UPC_E')).toBe('00042100005264')
+    expect(normalizeGtin('042100005264', 'UPC_E')).toBe('00042100005264')
+  })
   it('UPC-E inválido (sistema 2, verificador errado) → null; 8 dígitos sem format é EAN-8', () => {
     expect(normalizeGtin('24252614', 'UPC_E')).toBeNull()
     expect(normalizeGtin('04252615', 'UPC_E')).toBeNull()

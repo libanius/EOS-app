@@ -1,6 +1,14 @@
 # 08 — Decisions Log
 
 
+## D-252 — A folha do scanner: a mesma regra no aparelho e no servidor (2026-11-30)
+
+**Contexto**: na ROOT-T06, o spec descrevia a folha (§3.2–§3.5) mas não dizia quantas consultas fazer, o que guardar no aparelho para funcionar sem rede, como a Saída pergunta antes de gravar, nem o que acontece ao trocar Entrada/Saída com leituras na lista.
+
+**Decisão** (spec v1.5 §4.8, Regra 4 antes do código): uma consulta por código, não por leitura. O aparelho guarda até 300 respostas com raiz, por conta, só com código, produto e raiz, para responder sem rede (S7); sem rede o novo fica "A classificar" e consulta sozinho quando a rede volta; Concluir precisa de rede. A Saída usa no aparelho as mesmas funções do servidor (`exitTarget`, `applyExit`) para perguntar "De onde saiu?" antes de gravar; o servidor confere de novo. Trocar Entrada/Saída com leituras pergunta "Descartar?", como fechar. A busca pelo nome fica para a ROOT-T07.
+
+---
+
 ## D-251 — Gravar a lista: o servidor confere tudo e a Entrada não pede migração (2026-11-30)
 
 **Contexto**: na ROOT-T05, o spec dizia o pedido de `/api/scan/commit` em uma linha. Faltava dizer em quem confiar, o que fazer com código que a memória do EOS não tem, como marcar a origem do item e o que fazer com uma linha que não dá para gravar.

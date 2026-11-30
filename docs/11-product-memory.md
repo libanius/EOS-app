@@ -9,6 +9,8 @@
 
 **O `id` de `/api/checklist` não é mais id de linha (29 Nov 2026).** Desde a HPLAN-T06 é a chave do item no Plano da casa (`raiz|kit|cenário`, codificada), porque o item pode ter linhas em várias contas. Escrever no Plano: sempre por `writePlan`. Estado e edição vão na linha de quem age; apagar vai em todas as contas da casa. Renomear não muda a raiz. HOUSEHOLD-PLAN-001 v1.3 §4.3a.
 
+**Scanner: a regra da Saída roda duas vezes, de propósito (30 Nov 2026).** A folha calcula `exitTarget`/`applyExit` com o Estoque que já tem para perguntar "De onde saiu?" antes de gravar; o servidor recalcula tudo ao gravar e pode devolver outra pergunta (o Estoque mudou no meio). A memória do aparelho (`eos.scan.known.v1.<conta>`, 300 códigos) guarda só código, produto e raiz, nunca o Estoque. A câmera (`ScanCamera`) é contínua e diferente do `QRScanner`, que para no primeiro código. D-252.
+
 **Item do scanner = `provenance MANUAL` + `provenance_ref 'scanner'` (30 Nov 2026).** O CHECK de `holdings.provenance` não tem `SCANNER`, e de propósito não ganhou: quem registrou foi a pessoa. Para achar o que entrou pelo scanner, filtre `provenance_ref = 'scanner'` ou `barcode IS NOT NULL`. O servidor nunca confia no `confirmed` do cliente sozinho: recalcula `readyToSave` com o que está no banco, e remédio sem `confirmed` fica pendente. D-251.
 
 **A memória do EOS (`product_codes`) nunca é sobrescrita pela rota de leitura (30 Nov 2026).** `/api/scan/resolve` grava com `upsert ... ignoreDuplicates`: quem chegou primeiro vale, e só `sharedUpdate` (2 casas concordando, na ROOT-T05) muda a raiz. Entrada com confiança baixa É gravada de propósito: `readyToSave` impede que ela entre pronta noutra casa sem uma confirmação. D-250.
