@@ -16,6 +16,7 @@ import { locationSubtree } from './holdings'
 import { coverRequirement, resourceIsConsumable, type CoverageStatus } from './coverage'
 import type { RequirementStatus, Provenance } from './requirements'
 import type { PlanKind } from './plan-kind'
+import { unitsFor } from './resource-catalog'
 
 /* ── Entradas ──────────────────────────────────────────────────────────── */
 
@@ -110,7 +111,15 @@ export function housePlan(input: {
   names: Map<string, string>
   me: string
 }): HousePlan {
-  const { rows, holdings, names, me } = input
+  const { rows, names, me } = input
+  /*
+   * Sem unidade, conta na unidade da raiz — a mesma que o "Tenho" grava no
+   * Estoque (§3.3). Achado da HPLAN-T09: a Loratadine do Paulo (`unit` nula)
+   * e os remédios da casa (`un`) davam `unknown` na cobertura, e o Plano da
+   * casa ficava em 0% com o remédio em casa. Vale dos dois lados: item do
+   * Estoque sem unidade também conta na unidade da raiz.
+   */
+  const holdings: Holding[] = input.holdings.map(h => (h.unit ? h : { ...h, unit: unitsFor(h.resourceKey)[0] }))
   const homes = new Set(input.homeRootIds)
   // As Casas viram filhas de uma raiz só, para a cobertura enxergar a casa inteira.
   const locations: EosLocation[] = [
@@ -132,7 +141,7 @@ export function housePlan(input: {
     let coverage: HousePlanItem['coverage'] = null
     if (r.kind === 'ITEM') {
       const c = coverRequirement(
-        { resourceKey: r.resourceKey, quantity: r.quantity ?? 0, unit: r.unit, locationScopeId: r.locationScopeId, status: r.status },
+        { resourceKey: r.resourceKey, quantity: r.quantity ?? 0, unit: r.unit || unitsFor(r.resourceKey)[0], locationScopeId: r.locationScopeId, status: r.status },
         holdings,
         locations,
         CASA,
