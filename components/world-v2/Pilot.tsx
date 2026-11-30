@@ -629,7 +629,12 @@ export default function Pilot({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         kitType: 'PILOT_RECOMMENDATION',
-        items: [{ name: task.name, tier: task.tier, quantity: task.quantity ?? 1, unit: task.unit ?? null }],
+        // HPLAN-T10 (§3.3b): recurso é ITEM com a raiz que o Pilot escolheu; o resto é AÇÃO.
+        items: [{
+          name: task.name, tier: task.tier, quantity: task.quantity ?? 1, unit: task.unit ?? null,
+          kind: task.kind === 'resource' ? 'ITEM' : 'ACTION',
+          root: task.kind === 'resource' ? task.root ?? null : null,
+        }],
       }),
     }).catch(() => {
       setAddedTasks(current => {

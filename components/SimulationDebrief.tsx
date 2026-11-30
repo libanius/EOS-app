@@ -107,7 +107,12 @@ export default function SimulationDebrief() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         kitType: 'SIMULATION_DEBRIEF',
-        items: [{ name: gap.task.name, tier: gap.task.tier, quantity: gap.task.quantity, unit: gap.task.unit }],
+        // HPLAN-T10 (§3.3b): com raiz ou recurso é ITEM; plano e tarefa são AÇÃO.
+        items: [{
+          name: gap.task.name, tier: gap.task.tier, quantity: gap.task.quantity, unit: gap.task.unit,
+          kind: gap.task.root || gap.task.action.kind === 'resource' ? 'ITEM' : 'ACTION',
+          root: gap.task.root ?? null,
+        }],
       }),
     }).catch(() => {
       setAdded(current => {

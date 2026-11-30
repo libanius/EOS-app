@@ -1,5 +1,9 @@
 # 09 — Build Status
 
+## Operational handoff 2026-11-30 — HPLAN-T10 (tipo e raiz na origem)
+
+Pilot, EDU, Alertas, Debrief e gerador de kit passam a gravar `kind` e a raiz do Estoque (`lib/proposal-key.ts`). Na folha "Novo item" do Estoque aparece "Isto cobre um item do Plano?" quando a casa tem ITEM com raiz própria ainda não coberto. Linhas antigas não mudam. Nenhuma migração. Com isto, HOUSEHOLD-PLAN-001 (T01–T10) está completo; o próximo spec previsto é o STOCK-ROOT-001 (código de barras + curador por LLM).
+
 ## Operational handoff 2026-11-29 — HPLAN-T09 (conferência nas três contas)
 
 Plano da casa recalculado com os dados de produção para Paulo, Daniela e Paola: o mesmo nas três. Achado e corrigido: item sem unidade contra estoque em `un` dava "não medido" e o `pct` ficava 0%; agora conta na unidade da raiz (spec v1.5). Depois do deploy, o World das três contas passa a ler 50%. Próximo: HPLAN-T10 (Pilot e EDU propõem ITENS com a raiz do catálogo).

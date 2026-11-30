@@ -17,6 +17,8 @@ import {
   type PilotMode, type PilotSource,
 } from '@/lib/pilot-voice'
 import { buildPilotCircleRecord, buildPilotFamilyRecord, type CircleVisibleMemberRecord } from '@/lib/pilot-family-record'
+import { catalogEntry } from '@/lib/resource-catalog'
+import { rootListForPrompt } from '@/lib/proposal-key'
 
 /**
  * POST /api/pilot/chat — the Pilot's conversational layer.
@@ -43,6 +45,8 @@ export type PilotTask = {
   quantity?: number
   unit?: string | null
   kind: 'resource' | 'task' | 'plan_review' | 'comms_setup'
+  /** HPLAN-T10 (§3.3b): a raiz do Estoque que o recurso É, da lista do catálogo; null se nenhuma serve. */
+  root?: string | null
   source: string
   destination: string
 }
@@ -474,6 +478,10 @@ function salvageReply(raw: string): string {
   return cleaned.length > 20 ? cleaned : ''
 }
 
+function pilotRoot(root: unknown): string | null {
+  return typeof root === 'string' && catalogEntry(root) ? root : null
+}
+
 function normalizeTaskKind(kind: unknown): PilotTask['kind'] {
   return kind === 'resource' || kind === 'plan_review' || kind === 'comms_setup' ? kind : 'task'
 }
@@ -496,6 +504,8 @@ function extractJson(raw: string, pt: boolean): Extracted {
             quantity: typeof t.quantity === 'number' && t.quantity > 0 ? Math.round(t.quantity) : 1,
             unit: typeof t.unit === 'string' && t.unit.trim() ? t.unit.trim().slice(0, 16) : null,
             kind: normalizeTaskKind((t as { kind?: unknown }).kind),
+            // Só raiz do catálogo passa; o servidor confere de novo ao gravar (§3.3b.4).
+            root: pilotRoot((t as { root?: unknown }).root),
             source: pt
               ? 'EOS Pilot: dados ao vivo, contexto da família e base RAG quando aplicável'
               : 'EOS Pilot: live data, household context, and RAG when applicable',
@@ -927,6 +937,10 @@ export async function POST(request: NextRequest) {
     pt
       ? 'Responda no mesmo idioma em que o usuário escreveu. RESPONDA SOMENTE com JSON, e o campo "reply" TEM QUE VIR PRIMEIRO no objeto — a interface mostra a resposta enquanto ela chega, e um campo antes dele atrasa a primeira palavra na tela: {"reply":"sua resposta","mode":"learn|decide|execute|chat","sources":[{"kind":"eos_data|official|general_practice","label":"de onde veio, ex.: Cruz Vermelha"}],"tasks":[{"name":"ação curta e executável","why":"por que","kind":"resource|task|plan_review|comms_setup","tier":"ESSENTIAL|MODERATE|EXCELLENT","quantity":1,"unit":null}],"memory":[{"title":"memória curta","reason":"por que isso ajuda no futuro","proposal_md":"- Preferência/regra/necessidade em Markdown"}],"destinations":[{"label":"nome do lugar","lat":0,"lng":0}]}. tasks pode ser [] — inclua só ações que valha guardar no checklist. Use memory somente para preferências/necessidades duráveis. Inclua em destinations TODO lugar para onde valha a pena ir — copiando as coordenadas exatas da lista acima, nunca inventando. Se não houver, use [].'
       : 'Reply in the language the user wrote in. ANSWER ONLY with JSON, and the "reply" field MUST COME FIRST in the object — the interface renders the answer as it streams, and any field before it delays the first word on screen: {"reply":"your answer","mode":"learn|decide|execute|chat","sources":[{"kind":"eos_data|official|general_practice","label":"where it came from, e.g. Red Cross"}],"tasks":[{"name":"short executable action","why":"why","kind":"resource|task|plan_review|comms_setup","tier":"ESSENTIAL|MODERATE|EXCELLENT","quantity":1,"unit":null}],"memory":[{"title":"short memory","reason":"why this helps later","proposal_md":"- Preference/rule/need in Markdown"}],"destinations":[{"label":"place name","lat":0,"lng":0}]}. tasks may be [] — include only actions worth keeping on the checklist. Use memory only for durable preferences/needs. Put in destinations EVERY place worth travelling to — copying exact coordinates from the list above, never inventing them. Use [] when there are none.',
+    // HPLAN-T10 (§3.3b): quem propõe diz o que a coisa É. O servidor só aceita raiz da lista.
+    pt
+      ? `TAREFAS E ESTOQUE: kind "resource" é uma COISA para ter em casa; nela, acrescente "root" com a chave da raiz do Estoque que a coisa É, copiada desta lista: ${rootListForPrompt(true)}. Se nenhuma servir, "root": null — nunca invente uma chave. Nas outras kinds (task, plan_review, comms_setup), "root": null.`
+      : `TASKS AND STOCK: kind "resource" is a THING to keep at home; add "root" with the key of the Stock root that thing IS, copied from this list: ${rootListForPrompt(false)}. If none fits, "root": null — never invent a key. For the other kinds (task, plan_review, comms_setup), "root": null.`,
   ]
     .filter(Boolean)
     .join('\n\n')

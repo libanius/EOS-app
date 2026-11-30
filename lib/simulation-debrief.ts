@@ -34,7 +34,11 @@ export type DebriefGap = {
   detail: string
   severity: GapSeverity
   /** Present when the gap can become a confirmed preparedness item. */
-  task?: { name: string; quantity: number; unit: string | null; tier: ChecklistTier; action: PreparednessAction }
+  /**
+   * `root`: a raiz do Estoque que o item É (HPLAN-T10, §3.3b) — o gerador sabe
+   * o que está propondo. Ausente em tarefa e em item sem raiz no catálogo.
+   */
+  task?: { name: string; quantity: number; unit: string | null; tier: ChecklistTier; action: PreparednessAction; root?: string | null }
 }
 
 export type Debrief = {
@@ -207,12 +211,14 @@ export function buildDebrief(input: DebriefInput): Debrief {
       detail: pt
         ? `O cenário exigia ${required} dias. Com ${formatGallons(water)} ${GALLON_SHORT} para ${people} pessoa(s), a água durava ${waterDays.toFixed(1)} dias.`
         : `The scenario demanded ${required} days. With ${formatGallons(water)} ${GALLON_SHORT} for ${people} person(s), water lasted ${waterDays.toFixed(1)} days.`,
+      // O item do Plano é ligado ao Estoque: guarda o TOTAL que o cenário pede,
+      // não o que faltou — senão a água que já existe cobriria a falta (Codex P1, PR #47).
       task: {
         name: pt ? 'Água potável armazenada' : 'Stored drinking water',
-        quantity: missing,
+        quantity: round(waterNeeded),
         unit: 'L',
         tier: 'ESSENTIAL',
-        action: action(input, 'resource'),
+        root: 'agua', action: action(input, 'resource'),
       },
     })
   }
@@ -227,12 +233,15 @@ export function buildDebrief(input: DebriefInput): Debrief {
       detail: pt
         ? `Havia comida para ${foodDays.toFixed(1)} dias e o cenário exigia ${required}.`
         : `There was food for ${foodDays.toFixed(1)} days and the scenario demanded ${required}.`,
+      // Total que o cenário pede, em dias-pessoa — a unidade em que a casa
+      // informou comida. Comida em peso não se converte: a cobertura diz "não dá
+      // para medir", nunca "coberto" (Codex P1, PR #47).
       task: {
         name: pt ? 'Comida não perecível' : 'Non-perishable food',
-        quantity: missing,
-        unit: pt ? 'dias' : 'days',
+        quantity: Math.max(1, Math.ceil(required * people)),
+        unit: 'dia-pessoa',
         tier: 'ESSENTIAL',
-        action: action(input, 'resource'),
+        root: 'comida', action: action(input, 'resource'),
       },
     })
   }
@@ -246,7 +255,7 @@ export function buildDebrief(input: DebriefInput): Debrief {
       detail: pt
         ? `Com a rede caída, a reserva durava ${powerDays.toFixed(1)} dias contra ${required} exigidos.`
         : `With the grid down, stored power lasted ${powerDays.toFixed(1)} days against ${required} required.`,
-      task: { name: pt ? 'Bateria portátil / gerador' : 'Power bank / generator', quantity: 1, unit: null, tier: 'ESSENTIAL', action: action(input, 'resource') },
+      task: { name: pt ? 'Bateria portátil / gerador' : 'Power bank / generator', quantity: 1, unit: null, tier: 'ESSENTIAL', root: 'power-bank', action: action(input, 'resource') },
     })
   }
 
@@ -259,7 +268,7 @@ export function buildDebrief(input: DebriefInput): Debrief {
       detail: pt
         ? `Havia ${round(fuel)} L. As vias estavam abertas neste cenário — sair era possível, e a autonomia de combustível era de ${fuelDays.toFixed(1)} dias.`
         : `There were ${round(fuel)} L. Roads were open in this scenario — leaving was possible, and fuel autonomy was ${fuelDays.toFixed(1)} days.`,
-      task: { name: pt ? 'Combustível de reserva' : 'Reserve fuel', quantity: 20, unit: 'L', tier: 'MODERATE', action: action(input, 'resource') },
+      task: { name: pt ? 'Combustível de reserva' : 'Reserve fuel', quantity: 20, unit: 'L', tier: 'MODERATE', root: 'combustivel', action: action(input, 'resource') },
     })
   }
 
@@ -272,7 +281,7 @@ export function buildDebrief(input: DebriefInput): Debrief {
       detail: pt
         ? 'O celular ficou mudo e não havia rádio. A família teria perdido contato e não receberia aviso oficial.'
         : 'The phone went silent and there was no radio. The family would have lost contact and any official warning.',
-      task: { name: pt ? 'Rádio a pilha (NOAA/AM-FM)' : 'Battery radio (NOAA/AM-FM)', quantity: 1, unit: null, tier: 'ESSENTIAL', action: action(input, 'comms_setup') },
+      task: { name: pt ? 'Rádio a pilha (NOAA/AM-FM)' : 'Battery radio (NOAA/AM-FM)', quantity: 1, unit: null, tier: 'ESSENTIAL', root: 'radio-comunicacao', action: action(input, 'comms_setup') },
     })
   }
 
@@ -285,7 +294,7 @@ export function buildDebrief(input: DebriefInput): Debrief {
       detail: pt
         ? 'O cenário incluía necessidade de medicação e não havia kit registrado no inventário.'
         : 'The scenario included a medication need and no kit was recorded in the inventory.',
-      task: { name: pt ? 'Kit médico com medicação de uso contínuo' : 'Medical kit with ongoing medication', quantity: 1, unit: null, tier: 'ESSENTIAL', action: action(input, 'resource') },
+      task: { name: pt ? 'Kit médico com medicação de uso contínuo' : 'Medical kit with ongoing medication', quantity: 1, unit: null, tier: 'ESSENTIAL', root: 'kit-medico', action: action(input, 'resource') },
     })
   }
 

@@ -465,7 +465,8 @@ export default function AlertsPage() {
       const res = await fetch('/api/checklist/save-items', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kitType: saveKit, items: items.map((name) => ({ name })) }),
+        // HPLAN-T10 (§3.3b): "itens para levar" são coisas — ITEM; a raiz sai do nome se for idêntico ao do catálogo.
+        body: JSON.stringify({ kitType: saveKit, items: items.map((name) => ({ name, kind: 'ITEM' })) }),
       })
       if (res.ok) {
         setSavedMsg(t('alerts.savedToKit', {

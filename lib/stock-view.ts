@@ -239,3 +239,24 @@ export function waterTotalText(liters: number, lang: Lang): string {
 export function itemLiters(i: Pick<ApiItem, 'quantity' | 'unit'>): number {
   return litersOf(i.quantity, i.unit) ?? 0
 }
+
+/**
+ * "Isto cobre aquele item do Plano" (HOUSEHOLD-PLAN-001 §3.3b.6, E23, E32).
+ *
+ * Os ITENS do Plano da casa com raiz própria (`custom:`) que a casa ainda não
+ * tem: registrar a compra com essa raiz liga os dois. Itens com raiz do
+ * catálogo ficam de fora — o catálogo já aparece pelo nome nas sugestões.
+ */
+export type PlanCoverOption = { key: string; label: string }
+
+export function planCoverOptions(
+  items: Array<{ resourceKey: string; label: string; kind: string; status: string; coverage?: { state: string } | null }> | null | undefined,
+): PlanCoverOption[] {
+  const out = new Map<string, PlanCoverOption>()
+  for (const i of items ?? []) {
+    if (i.kind !== 'ITEM' || i.status !== 'needed' || !i.resourceKey.startsWith('custom:')) continue
+    if (i.coverage?.state === 'covered') continue
+    if (!out.has(i.resourceKey)) out.set(i.resourceKey, { key: i.resourceKey, label: i.label })
+  }
+  return Array.from(out.values()).sort((a, b) => a.label.localeCompare(b.label))
+}
