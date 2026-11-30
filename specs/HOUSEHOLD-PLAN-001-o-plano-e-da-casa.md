@@ -1,5 +1,5 @@
 # SPEC — HOUSEHOLD-PLAN-001: O Plano é da casa
-Version: 1.5 | Status: **Ready** (aprovado pelo dono em 2026-11-28, D-243; v1.1 aprovada em 2026-11-29: ligação pela raiz, §3.3a, D-P7; v1.2: §11 — `/api/checklist` muda junto com as escritas; v1.3: §4.3a — onde cada escrita grava, achados da HPLAN-T06; v1.4 aprovada em 2026-11-29: §3.8a e §4.7 — como a revisão do plano antigo grava, achados da HPLAN-T08, D-P8; v1.5: §3.3 — item sem unidade conta na unidade da raiz, achado da HPLAN-T09) | Author: Paulo Neto
+Version: 1.6 | Status: **Ready** (aprovado pelo dono em 2026-11-28, D-243; v1.1 aprovada em 2026-11-29: ligação pela raiz, §3.3a, D-P7; v1.2: §11 — `/api/checklist` muda junto com as escritas; v1.3: §4.3a — onde cada escrita grava, achados da HPLAN-T06; v1.4 aprovada em 2026-11-29: §3.8a e §4.7 — como a revisão do plano antigo grava, achados da HPLAN-T08, D-P8; v1.5: §3.3 — item sem unidade conta na unidade da raiz, achado da HPLAN-T09; v1.6: §3.3b, §4.8 — como o Pilot, o EDU e os outros geradores entregam tipo e raiz, achados da HPLAN-T10, **Draft até o dono aprovar**) | Author: Paulo Neto
 Depende de: INVENTORY-001 (estoque único), SIGNAL-002 (Ready), docs/12 (Círculos), docs/37 §15–§19 e §28
 
 > Regra 3: os edge cases estão aqui (§7) e não devem ser descobertos no código.
@@ -105,6 +105,23 @@ Achado na HPLAN-T03: itens criados pelo Pilot têm nome livre ("Garantir 7 dias 
 - **Até o curador existir:** o Pilot e o EDU propõem ITENS já com a raiz do catálogo (HPLAN-T10). Quando não houver raiz que sirva, quem registra a compra escolhe "isto cobre aquele item do Plano", e a ligação fica gravada.
 - **Depois:** o curador por LLM (STOCK-ROOT-001, com leitura de código de barras) classifica qualquer entrada na raiz — duas marcas de feijão viram "feijão enlatado" — e amplia o catálogo em árvore. Confiança baixa pergunta; raiz nova passa pela curadoria do dono; remédio sempre confirma; a classificação de um código de barras fica guardada para funcionar offline. **Fora deste spec.**
 - As linhas que já existem são ligadas à raiz pela revisão do dono na HPLAN-T03 (`scripts/plan-kind-overrides.json`), nunca por inferência automática.
+
+### 3.3b Tipo e raiz vêm de quem propõe (v1.6, achados da HPLAN-T10)
+
+Achados no código de 2026-11-30: cinco portas gravam no Plano pela mesma rota (`/api/checklist/save-items`): o **Pilot**, o **EDU** ("Salvar no plano"), os **Alertas** ("itens para levar" de uma atividade), o **Debrief da simulação** e o **gerador de kit** (`/api/checklist/generate`). Nenhuma manda o tipo nem a raiz: a chave sai do nome ("comprar-baterias-…") e o tipo cai no padrão do banco, **ITEM**. Resultado: AÇÃO do Pilot ("Acompanhar a tempestade") vira ITEM que nunca fica feito, e ITEM de nome livre nunca é coberto pelo Estoque (E22).
+
+1. **Todo item proposto carrega o tipo** (ITEM ou AÇÃO) e, se ITEM, **a raiz**. Quem escolhe é quem propõe — o "autor" do §1.2 —, nunca o app por nome parecido (D-P7).
+2. **Geradores por IA** (Pilot, EDU, gerador de kit): o pedido ao modelo leva a lista das raízes do catálogo (hoje 21) e pede `kind` e `root` em cada item; `root` só pode ser uma raiz da lista ou vazio. O Pilot já devolve `kind: resource | task | plan_review | comms_setup`: `resource` → ITEM, o resto → AÇÃO.
+3. **Geradores sem IA** declaram no próprio código: o Debrief já sabe que "Combustível de reserva" é `combustivel`; os Alertas mandam "itens para levar" como ITEM.
+4. **O servidor decide a chave**, na mesma regra para todas as portas:
+   - AÇÃO → chave do nome (como hoje).
+   - ITEM com raiz do catálogo → a chave é a raiz.
+   - ITEM sem raiz válida → se o nome **é** o de uma raiz (chave ou nome PT/EN, sem acento nem caixa: "Lanterna", "Água potável"), essa raiz; senão a raiz própria `custom:<nome>` — a mesma chave que o Estoque grava quando alguém registra uma coisa com esse nome.
+   - Sem tipo (cliente antigo em cache): ITEM, com a regra acima. Lado conservador: só fica feito com o Estoque.
+   - Raiz inventada pelo modelo (fora da lista) é tratada como vazia.
+5. **Mesma chave na casa não duplica** (já é a regra da escrita por chave + kit). Duas propostas de "pilhas" em dias diferentes são um item só.
+6. **"Isto cobre aquele item do Plano"** (E23): na folha de registrar no Estoque, além das sugestões do catálogo, aparecem os **ITENS do Plano da casa ainda não cobertos com raiz própria** (`custom:`), com o nome do Plano. Tocar num deles grava o item do Estoque com aquela raiz; a ligação é a própria raiz do item, e o Plano mostra coberto. Itens do Plano com raiz do catálogo não precisam disso: o catálogo já aparece pelo nome.
+7. Linhas que já existem não são reclassificadas por esta tarefa (as da casa do dono já foram, na T03).
 
 ### 3.4 Quem pode o quê (decisão do dono, D-P1)
 
@@ -294,6 +311,19 @@ ALTER TABLE legacy_plan_reviews ENABLE ROW LEVEL SECURITY;
   - **Unidade do Item:** a do antigo se a raiz aceita; senão a primeira unidade da raiz, a mesma que "Ainda tem? Sim" grava no Estoque. Unidade nula numa raiz consumível deixaria a cobertura em `unknown` e o item nunca coberto (achado da revisão do PR #45).
   - A resposta de `bring` devolve a `key` do Plano; a pergunta "Ainda tem?"/"Já foi feita?" usa as escritas que já existem (`have` / `done` em `/api/plan/:key/:op`).
 
+### 4.8 Escrita por proposta (v1.6)
+
+`POST /api/checklist/save-items` (e as linhas do `/api/checklist/generate`) aceitam por item:
+
+```json
+{ "name": "Comprar baterias AA", "tier": "ESSENTIAL", "quantity": 1, "unit": null,
+  "kind": "ITEM", "root": "pilhas" }
+```
+
+- `kind` ausente = ITEM; `root` ausente, vazia ou fora do catálogo = sem raiz.
+- A função pura `proposalKey({ name, kind, root })` → `{ resourceKey, kind }` (§3.3b.4) é a única regra; `requirementRowFor` grava `kind`.
+- A folha do Estoque lê os ITENS `custom:` não cobertos de `GET /api/plan` (já existe); nenhuma rota nova.
+
 ### 4.6 Funções puras (com teste)
 
 - `housePlan(rowsPorConta, holdingsDaCasa, papeis, me)` → itens do Plano, `pct` (ITENS + AÇÕES), `itemsDone/itemsTotal`, `actionsDone/actionsTotal`.
@@ -358,6 +388,11 @@ ALTER TABLE legacy_plan_reviews ENABLE ROW LEVEL SECURITY;
 | E26 | Admin traz "Avoid cars, mobile homes…" | Só pode vir como Ação ou ser descartada se ele escolher; o app não sugere Item. |
 | E27 | Daniela (Editor) abre `/api/plan/legacy` | 403; a entrada não aparece na tela dela. |
 | E28 | Linha antiga marcada como "tenho" trazida como Item, e o Admin responde "Não" a "Ainda tem?" | O Item entra como "a casa ainda não tem"; nada no Estoque. |
+| E29 | Pilot propõe "Acompanhar atualizações da tempestade" (`kind: task`) | Entra como AÇÃO; marcada à mão; nunca vira item do Estoque. |
+| E30 | Pilot propõe "Comprar baterias AA" com `root: pilhas` | Entra como ITEM `pilhas`; fica coberto quando a casa tem pilhas. |
+| E31 | O modelo devolve `root: "feijao-enlatado"` (fora da lista) | Tratado como sem raiz: `custom:comprar-feijao…`, ou a raiz do catálogo se o nome for exatamente o dela. |
+| E32 | Alguém registra "Fio de polipropileno 50 m" no Estoque e toca em "Cobre: Fio de polipropileno" do Plano | O item do Estoque grava a raiz `custom:fio-de-polipropileno`; o Plano mostra coberto. |
+| E33 | Proposta de "Lanterna" quando a casa já tem "Lanternas, uma por pessoa" (`lanterna`) | Mesma chave: não duplica. |
 | E19 | Mesma chave como ITEM numa conta e AÇÃO em outra | Vale o `kind` da linha mais recente; o script de classificação lista o conflito para o dono. |
 
 ---
@@ -386,6 +421,10 @@ ALTER TABLE legacy_plan_reviews ENABLE ROW LEVEL SECURITY;
 20. (v1.4) Linha revisada (trazida ou descartada) nunca mais aparece na revisão, mesmo se a linha do Plano for apagada depois.
 21. (v1.4) "Ainda tem? Sim" cria 1 unidade no Estoque e o Item fica coberto; "Já foi feita? Sim" marca a Ação; "Não" não escreve nada além da linha do Plano.
 22. (v1.4) A migração `legacy_plan_reviews` roda duas vezes sem erro, sem policy para `anon`/`authenticated`.
+23. (v1.6) As cinco portas (Pilot, EDU, Alertas, Debrief, gerador de kit) gravam `kind` em toda linha nova; nenhuma AÇÃO nova entra como ITEM.
+24. (v1.6) ITEM proposto com raiz do catálogo grava `resource_key` = a raiz; sem raiz válida grava a raiz do catálogo de nome idêntico ou `custom:<nome>`; nunca a chave livre do nome.
+25. (v1.6) Raiz fora do catálogo vinda do modelo nunca é gravada.
+26. (v1.6) Na folha do Estoque, tocar num ITEM `custom:` do Plano grava o item com essa raiz, e o Plano da casa o mostra coberto na leitura seguinte, nas três contas.
 
 ---
 
@@ -400,6 +439,7 @@ ALTER TABLE legacy_plan_reviews ENABLE ROW LEVEL SECURITY;
 | D-P5 | Item que "fica com a casa" vai para a conta de quem? | **Do Admin** que decidiu. |
 | D-P6 | O plano antigo (13 itens) volta como? | **Revisão um a um**, na tela "Revisar plano antigo". |
 | D-P8 | (v1.4, aprovada em 2026-11-29) Como a revisão do plano antigo grava? | Tabela própria `legacy_plan_reviews`; trazer pede Item/Ação e raiz, sem pré-marcar; linha marcada no antigo pergunta "Ainda tem?"/"Já foi feita?". |
+| D-P9 | (v1.6, a aprovar) Quem dá o tipo e a raiz de um item proposto? | Quem propõe (o modelo, escolhendo da lista do catálogo, ou o código do gerador). O servidor só aceita raiz do catálogo; sem raiz, nome idêntico ao do catálogo ou `custom:`. Sem tipo = ITEM. No Estoque, "Cobre: <item do Plano>" liga a compra a um item `custom:`. |
 | D-P7 | Como um item de nome livre se liga ao Estoque? (2026-11-29) | Pela **raiz**. Hoje, a raiz do catálogo; depois, o curador por LLM do STOCK-ROOT-001 (com código de barras). As 2 linhas do Paulo foram ligadas à mão: Loratadine → `remedios-reserva`, baterias → `pilhas`, ambas ITEM. |
 
 Todas as perguntas respondidas. Spec aprovado como **Ready** pelo dono em 2026-11-28 (D-243).
@@ -431,4 +471,4 @@ Todas as perguntas respondidas. Spec aprovado como **Ready** pelo dono em 2026-1
 | HPLAN-T07 | Saída de morador (§3.7, §4.5) |
 | HPLAN-T08 | "Revisar plano antigo" (§3.8, §3.8a, §4.7, E24–E28, CA 19–22) — migração `legacy_plan_reviews` |
 | HPLAN-T09 | Conferência nas três contas da casa do dono; critérios 1–18 |
-| HPLAN-T10 | Pilot e EDU propõem ITENS com a raiz do catálogo; "isto cobre aquele item" no registro da compra (§3.3a, E22–E23) |
+| HPLAN-T10 | As cinco portas mandam tipo e raiz; "isto cobre aquele item" no registro da compra (§3.3a, §3.3b, §4.8, E22–E23, E29–E33, CA 23–26) |
