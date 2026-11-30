@@ -1,5 +1,9 @@
 # 09 — Build Status
 
+## Operational handoff 2026-11-30 — aviso de leitura do scanner no iPhone (D-253)
+
+Primeiro teste do dono no iPhone (2026-11-30): o scanner leu e gravou, mas nada avisou a leitura e ele continuou apontando. Correção (spec v1.6 §4.8): moldura verde "✓ Lido" / "✓ +1" na câmera, áudio liberado no toque que abre a folha (`lib/scan-feedback.ts`), vibração pela API ou, no iPhone, pelo toque leve do iOS 18+. **Ainda falta conferir no iPhone depois desta correção** (som, toque leve e moldura); isso entra na ROOT-T08. Próximo: ROOT-T07.
+
 ## Operational handoff 2026-11-30 — ROOT-T06 (folha do scanner)
 
 O Estoque tem um ícone de scanner no topo e a folha Novo item tem "Escanear código de barras". A folha usa `/api/scan/resolve` e `/api/scan/commit` (ROOT-T04 e T05). É a primeira parte do scanner que aparece para quem usa o app. Conferida num navegador com dados de teste; falta a conferência no iPhone (ROOT-T08). Spec v1.5 §4.8 (D-252). Próximo: ROOT-T07 (busca pelo nome e curador do nome livre).
