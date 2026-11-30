@@ -116,7 +116,7 @@ Achados no código de 2026-11-30: cinco portas gravam no Plano pela mesma rota (
 4. **O servidor decide a chave**, na mesma regra para todas as portas:
    - AÇÃO → chave do nome (como hoje).
    - ITEM com raiz do catálogo → a chave é a raiz.
-   - ITEM sem raiz válida → se o nome **é** o de uma raiz (chave ou nome PT/EN, sem contar acento, maiúscula e o "s" do plural: "Lanterna", "Lanternas", "Água potável", "Pilha"), essa raiz; senão a raiz própria `custom:<nome>`. Nome mais específico ("Lanterna de cabeça", "Pilhas recarregáveis AA") **não** liga sozinho: o erro possível é só para o lado seguro ("a casa ainda não tem"), e o "isto cobre" (item 6) corrige com um toque — a mesma chave que o Estoque grava quando alguém registra uma coisa com esse nome.
+   - ITEM sem raiz válida → se o nome **é** o de uma raiz (chave ou nome PT/EN, sem contar acento, maiúscula e o "s" do plural: "Lanterna", "Lanternas", "Água potável", "Pilha"), essa raiz; senão a raiz própria `custom:<nome>` — a mesma chave que o Estoque grava quando alguém registra uma coisa com esse nome. Nome mais específico ("Lanterna de cabeça", "Pilhas recarregáveis AA") **não** liga sozinho: o erro possível é só para o lado seguro ("a casa ainda não tem"), e o "isto cobre" (item 6) corrige com um toque.
    - Sem tipo (cliente antigo em cache): ITEM, com a regra acima. Lado conservador: só fica feito com o Estoque.
    - Raiz inventada pelo modelo (fora da lista) é tratada como vazia.
 5. **Mesma chave na casa não duplica** (já é a regra da escrita por chave + kit). Duas propostas de "pilhas" em dias diferentes são um item só.
