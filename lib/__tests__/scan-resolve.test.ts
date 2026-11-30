@@ -169,6 +169,15 @@ describe('resolveCode — cache curto', () => {
     await resolveCode(again.deps, input())
     expect(again.asked).toEqual(['OFF', 'UPCITEMDB'])
   })
+  it('NOT_FOUND com algum banco em limite não entra no cache (Codex P2)', async () => {
+    const eos = fake({ deny: ['scan-bank:UPCITEMDB'] })
+    expect(await resolveCode(eos.deps, input())).toEqual({ kind: 'NOT_FOUND' })
+    const theirs = fake({ answers: { UPCITEMDB: { status: 'LIMITED' } } })
+    expect(await resolveCode(theirs.deps, input())).toEqual({ kind: 'NOT_FOUND' })
+    const later = fake({ answers: { UPCITEMDB: { status: 'FOUND', product: product('UPCITEMDB') } } })
+    expect(await resolveCode(later.deps, input())).toMatchObject({ kind: 'FOUND', product: { source: 'UPCITEMDB' } })
+    expect(later.asked).toEqual(['OFF', 'UPCITEMDB'])
+  })
   it('memória do EOS vence o cache (alguém classificou nesse meio tempo)', async () => {
     const f = fake({ answers: { OFF: { status: 'FOUND', product: product('OFF') } } })
     await resolveCode(f.deps, input())

@@ -127,8 +127,9 @@ export async function resolveCode(
   if (!(await within(deps, `scan-bank:acct:${input.userId}`, ACCOUNT_LIMITS))) return { kind: 'LIMITED' }
 
   let unavailable = false
+  let limited = false
   for (const bank of step.banks) {
-    if (!(await within(deps, `scan-bank:${bank}`, BANK_LIMITS[bank]))) continue // LIMITED do EOS
+    if (!(await within(deps, `scan-bank:${bank}`, BANK_LIMITS[bank]))) { limited = true; continue } // LIMITED do EOS
     const a = await deps.ask(bank, code)
     if (a.status === 'FOUND') {
       const found = { kind: 'FOUND' as const, product: a.product }
@@ -136,10 +137,13 @@ export async function resolveCode(
       return found
     }
     if (a.status === 'UNAVAILABLE') unavailable = true
+    if (a.status === 'LIMITED') limited = true
   }
   if (unavailable) return { kind: 'PENDING' }
   const nf = { kind: 'NOT_FOUND' as const }
-  cachePut(code, nf, deps.now())
+  // Só "ninguém conhece" de verdade entra no cache: um banco pulado por limite
+  // pode conhecer o código quando o limite voltar (Codex P2, PR #50).
+  if (!limited) cachePut(code, nf, deps.now())
   return nf
 }
 

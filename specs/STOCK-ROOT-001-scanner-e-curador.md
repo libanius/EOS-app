@@ -256,7 +256,7 @@ Em `lib/scan-banks.ts` (clientes e leitura das respostas) e `lib/scan-resolve.ts
    - algum `FOUND` → `FOUND` com o produto (vai para o curador, ROOT-T04);
    - nenhum `FOUND` e algum `UNAVAILABLE` → `PENDING` (503, "a classificar"; a linha também oferece "Digitar o nome", ROOT-T06);
    - senão (`NOT_FOUND` ou `LIMITED` em todos) → `NOT_FOUND` ("Não conheço este código — qual o nome?", S6 e S12).
-6. **Cache de curta duração:** `FOUND` e `NOT_FOUND` de cada código ficam **15 minutos** na memória da instância (até 500 códigos), para não repetir a consulta quando a mesma lata é lida de novo ou o curador falha. `LIMITED` e `UNAVAILABLE` não entram no cache. O cache que dura é a memória do EOS (`product_codes`), gravada depois do curador (ROOT-T04).
+6. **Cache de curta duração:** `FOUND` e `NOT_FOUND` de cada código ficam **15 minutos** na memória da instância (até 500 códigos), para não repetir a consulta quando a mesma lata é lida de novo ou o curador falha. `LIMITED` e `UNAVAILABLE` não entram no cache, **nem um `NOT_FOUND` em que algum banco foi pulado por limite** (o banco pulado pode conhecer o código quando o limite voltar). O cache que dura é a memória do EOS (`product_codes`), gravada depois do curador (ROOT-T04).
 
 Nesta tarefa, nenhuma resposta de banco é gravada no banco de dados.
 
