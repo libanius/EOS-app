@@ -49,7 +49,8 @@
     "check:push": "npx tsx scripts/push-credentials-check.ts",
     "setup:push": "node scripts/push-credentials-setup.mjs",
     "test:content-sql": "bash scripts/content-pipeline-sql-test.sh",
-    "test:plan-sql": "bash scripts/household-plan-sql-test.sh"
+    "test:plan-sql": "bash scripts/household-plan-sql-test.sh",
+    "test:root-sql": "bash scripts/stock-root-sql-test.sh"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.86.1",

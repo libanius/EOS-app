@@ -235,6 +235,31 @@ ou nada) e `release_stock_lock(uuid)`, `SECURITY DEFINER` executáveis só por
 
 Único `(departed_id, holding_id)`. Mochilas pessoais não entram (vão com a pessoa, D-P3). RLS ligada **sem política**: só o service role, depois de a rota conferir que quem pede é Admin do círculo.
 
+### product_codes
+> STOCK-ROOT-001 §3.8, §4.1 / ROOT-T01 (migração `20261130000000_stock_root.sql`, D-247).
+
+Memória do EOS: **código de barras → produto → raiz**, compartilhada entre as famílias. **Nenhuma coluna identifica conta, casa ou lugar** (CA 9).
+
+| Column | Type | Notes |
+|---|---|---|
+| code | text | PK, GTIN em 14 dígitos (CHECK) |
+| name · brand | text | nome do produto e marca, como o banco devolveu |
+| package_qty · package_unit | numeric · text | tamanho da embalagem (ex.: 1 kg) |
+| root_key | text | raiz do catálogo ou `custom:<genérico>` |
+| generic_name · food_type | text | "feijão enlatado"; tipo de comida (só comida) |
+| is_medicine | bool | remédio sempre confirma (§3.7) |
+| image_url · image_credit | text | **só Open Food Facts**, link (nunca cópia), crédito obrigatório (CHECK, D-S7) |
+| source | text | `OFF` · `OPENFDA` · `UPCITEMDB` · `CURATOR` · `PERSON` |
+| confidence | numeric | 0–1 |
+| confirmations | int | quantas casas confirmaram |
+
+### household_product_choices
+Correção de raiz feita por uma casa para um código; vale na hora para ela. PK `(household_key, code)`; `household_key` = o círculo da casa ou a conta de quem mora sozinho; `decided_by` → profiles (SET NULL). A linha de `product_codes` só muda com 2 casas concordando (§3.8).
+
+Ambas: RLS ligada **sem política**, REVOKE de `anon`/`authenticated`; só o service role, pela rota do scanner.
+
+`holdings.barcode` (text, 14 dígitos ou nulo, índice parcial): o código do produto no item do Estoque — soma na Entrada e acha na Saída (§3.4–§3.5).
+
 ### legacy_plan_reviews
 > HOUSEHOLD-PLAN-001 §3.8a, §4.7 / HPLAN-T08 (migração `20261129010000_legacy_plan_reviews.sql`).
 

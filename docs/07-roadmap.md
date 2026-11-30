@@ -498,8 +498,8 @@ segunda conta de prontidão.*
 
 | Task | Entrega | Status | Notas |
 |---|---|---|---|
-| ROOT-T01 | Migração `product_codes`, `household_product_choices`, `holdings.barcode` + teste SQL + docs 06/37 | NEXT | |
-| ROOT-T02 | Funções puras (§4.4) com testes | PENDING | |
+| ROOT-T01 | Migração `product_codes`, `household_product_choices`, `holdings.barcode` + teste SQL + docs 06/37 | ✅ CODE COMPLETE | 2026-11-30 — `20261130000000_stock_root.sql`: GTIN 14 dígitos (CHECK), foto só do OFF com crédito (CHECK, D-S7), nenhuma coluna pessoal na memória compartilhada (CA 9), escolha da casa por `(household_key, code)`, `holdings.barcode` com formato e índice parcial; RLS sem policy e REVOKE nas duas tabelas. `npm run test:root-sql`: 26 checagens. Nenhuma linha existente muda. |
+| ROOT-T02 | Funções puras (§4.4) com testes | NEXT | |
 | ROOT-T03 | Cadeia de resolução e clientes dos bancos (OFF, openFDA, UPCitemdb) com cache e limites | PENDING | |
 | ROOT-T04 | Curador (prompt, validação da raiz, confiança, remédio) | PENDING | |
 | ROOT-T05 | `POST /api/scan/commit` (entrada e saída em `withStockWrite`) | PENDING | |
