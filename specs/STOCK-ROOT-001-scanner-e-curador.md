@@ -221,7 +221,7 @@ Todas em `lib/scan-rules.ts`, sem rede e sem banco (v1.1, D-248).
   2. Nenhum no lugar → itens com o código **na casa toda**, mesma escolha; um só → `ITEM` com `elsewhere`; mais → `ASK`.
   3. Nenhum com o código → itens da **mesma raiz** (na comida, do mesmo `foodType` quando houver) → **sempre `CONFIRM_ROOT`**, mesmo com um só; os do lugar primeiro.
   4. Nada → `NONE`.
-  - **Produto sem código (§3.10):** itens da raiz no lugar seguem a regra 1 (um só → `ITEM`); nenhum no lugar → regra 3.
+  - **Produto sem código (§3.10):** itens da raiz **do mesmo tipo de comida** no lugar seguem a regra 1 (um só → `ITEM`); nenhum no lugar → regra 3. Item de **outro tipo** (pediu feijão, só há arroz) **nunca sai direto**: vai para `CONFIRM_ROOT`.
 - **`applyExit(holding, take)`** → `{ quantity, removed, short }` na unidade do item: converte g/kg/lb/oz entre si e L/gal entre si (unidade nula conta como a da raiz, HOUSEHOLD-PLAN-001 v1.5); **nunca negativo**: tirar mais do que há zera e `short` diz quanto faltou (S10, "Saíram 3, havia 2"). Medidas que não se convertem → `null` (a linha pergunta a quantidade). A mesma conversão serve para somar na Entrada (`applyEntry`).
 - **`sharedUpdate(entry, choices)`** → `{ root_key, food_type, confirmations, changed }`. "Raiz" aqui é o par **(raiz, tipo de comida)**: corrigir feijão para arroz é mudar de raiz (S11).
   - `confirmations` = quantas casas escolheram exatamente a raiz da entrada.

@@ -234,12 +234,11 @@ export function exitTarget(input: {
   place.add(input.locationId)
   const inPlace = (h: ScanHolding) => place.has(h.locationId)
 
+  const ofRoot = holdings.filter(h => h.resourceKey === root)
+  // Mesmo tipo de comida (sem tipo pedido: toda a raiz). Só estes podem sair sem confirmar.
+  const sameType = input.foodType ? ofRoot.filter(h => h.foodType === input.foodType) : ofRoot
   const byRoot = (): ScanHolding[] => {
-    let all = holdings.filter(h => h.resourceKey === root)
-    if (input.foodType) {
-      const same = all.filter(h => h.foodType === input.foodType)
-      if (same.length) all = same
-    }
+    const all = sameType.length ? sameType : ofRoot // tipo sem igual: oferece a raiz, sempre confirmando
     return [...all.filter(inPlace), ...all.filter(h => !inPlace(h))]
   }
 
@@ -250,7 +249,7 @@ export function exitTarget(input: {
     const house = pick(byCode, profileId)
     if (house) return 'one' in house ? { kind: 'ITEM', holding: house.one, elsewhere: true } : { kind: 'ASK', options: house.many }
   } else {
-    const here = pick(byRoot().filter(inPlace), profileId)
+    const here = pick(sameType.filter(inPlace), profileId)
     if (here) return 'one' in here ? { kind: 'ITEM', holding: here.one, elsewhere: false } : { kind: 'ASK', options: here.many }
   }
 

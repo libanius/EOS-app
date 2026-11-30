@@ -245,6 +245,11 @@ describe('exitTarget', () => {
   it('nada na casa (S9)', () => {
     expect(exitTarget({ ...base, holdings: [h('l', { resourceKey: 'lanterna' })], code: FEIJAO })).toEqual({ kind: 'NONE' })
   })
+  it('produto sem código: tipo diferente no lugar nunca sai direto (Codex P2)', () => {
+    const r = exitTarget({ ...base, holdings: [h('arroz', { foodType: 'arroz' })], code: null, foodType: 'feijao' })
+    expect(r.kind).toBe('CONFIRM_ROOT')
+    expect(r.kind === 'CONFIRM_ROOT' && r.options.map(o => o.id)).toEqual(['arroz'])
+  })
   it('produto sem código: um da raiz no lugar sai direto; vários perguntam; fora do lugar confirma', () => {
     const one = [h('f', { foodType: 'feijao' }), h('fc', { foodType: 'feijao', locationId: 'carro' })]
     expect(exitTarget({ ...base, holdings: one, code: null, foodType: 'feijao' })).toMatchObject({ kind: 'ITEM', holding: { id: 'f' }, elsewhere: false })
