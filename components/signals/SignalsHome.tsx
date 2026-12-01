@@ -116,6 +116,10 @@ export default function SignalsHome() {
           {!loading && !house && <p className="sg-note">{t.error}</p>}
         </section>
 
+        <Link href="/dashboard/alertas" className="sg-card">
+          {language === 'pt' ? 'Consultar evacuações oficiais' : 'Check official evacuations'}
+        </Link>
+
         <section className="sg-stack" aria-labelledby="sg-list-title">
           <h1 id="sg-list-title" className="sg-label mint">{t.eyebrow}</h1>
           {!signals.length && <div className="sg-empty">{t.empty}</div>}
