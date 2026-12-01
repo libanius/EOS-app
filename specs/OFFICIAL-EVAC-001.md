@@ -29,3 +29,5 @@ O índice público do LAFD publica ordens por endereço sem necessariamente indi
 O primeiro acionamento usa ordem, obrigatória ou abrigo no local com zona poligonal vigente e atual. Exige preferência explícita do usuário, Web Push autorizado por conta e posição consentida registrada nos últimos 15 minutos. Assinaturas válidas são resolvidas pelo serviço de push existente. Revisões são identificadas por zona, ação e atualização estruturada, com reivindicação atômica antes do envio. Uma tentativa ambígua não é repetida automaticamente. Encerramentos/avisos voluntários continuam visíveis na consulta. O gate de operação permanece desligado até haver teste dirigido em dispositivo autorizado.
 
 A leitura de snapshots usa uma RPC `security invoker`, disponível apenas para `service_role`. A RPC devolve um objeto indexado pelos IDs da fonte referente ao estado. A API permanece pública e apresenta indisponibilidade quando a leitura falha.
+
+A política de cache da API e a requisição PostgREST de leitura usam `no-store`. A confirmação de frescor compara a hora da resposta da API com o snapshot mais recente registrado no Supabase.

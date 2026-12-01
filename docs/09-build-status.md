@@ -6,6 +6,8 @@
 
 O [CI](https://github.com/libanius/EOS-app/actions/runs/46678612899) passou. Foram confirmados 1.270 testes, 24 focados em evacuações, migrações e histórico em Postgres isolado e pesquisa sem GPS em Chromium com Service Worker ativo. Signals e Pilot levaram à tela de Alertas no fluxo autenticado isolado. O mapa real montou a camada MapLibre com 81 polígonos capturados da API de produção, usando um mapa-base isolado. O Web Push foi testado em TLS loopback com um destinatário, payload criptografado, assinatura VAPID e HTTP 201. Não houve envio a aparelhos reais nem rotação de credenciais. A varredura de produção registrou push de evacuação desabilitado, zero autorizações e zero tentativas.
 
+Uma sondagem posterior mostrou a API ainda com a hora da coleta de 15h20 após o Supabase avançar para 15h30. O caminho de leitura ganhou `no-store` explícito no fetch interno e cabeçalho de revalidação no PostgREST.
+
 EVAC-T03 continua aberto. Falta confirmar entrega em um dispositivo autorizado via inscrição escolhida no próprio PWA. Sem perímetros específicos de evacuação, a FDEM não permite ativar push geográfico para suas linhas administrativas. O feed IPAWS Live depende do procedimento da FEMA. [Matriz de fontes](official-evacuation-coverage.md).
 
 ## 2026-12-01 — D-254 / Primeira coleta em produção e correção de leitura
