@@ -1,5 +1,9 @@
 # 06 — Data Model
 
+## Ingestão de evacuações oficiais (D-254)
+
+`official_evacuation_sources` contém o último snapshot íntegro por fonte e o resultado da última tentativa. `official_evacuation_revisions` guarda alterações de conteúdo, com execução idempotente e ordenação pela hora de início da coleta. Ambas têm RLS e acesso somente do servidor. Ver [OFFICIAL-EVAC-001](../specs/OFFICIAL-EVAC-001.md).
+
 ---
 
 ## Core Tables
@@ -566,3 +570,7 @@ These have caused bugs. Never use the wrong names:
 - `resource_inventory.battery_percent` (not `battery`)
 - `resource_inventory.has_medical_kit` (not `medical_kit`)
 - `action_plans.priority` is `smallint` — must map string → int (CRITICAL=4, HIGH=3, MEDIUM=2, LOW=1)
+
+### Official evacuation push (D-254)
+
+`user_hazard_preferences.official_evacuation_push` guarda a autorização explícita, desligada inicialmente. `official_evacuation_push_claims` registra uma tentativa por usuário, zona e revisão. A tabela tem RLS e acesso somente do serviço. Coordenadas e chaves Web Push não são gravadas no histórico de entrega.

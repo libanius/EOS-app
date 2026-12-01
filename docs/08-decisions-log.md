@@ -1,5 +1,9 @@
 # 08 — Decisions Log
 
+## D-254 — Official Evacuation Alerts (P0, 2026-12-01)
+
+O proprietário autorizou execução, PR, migração aditiva e publicação verificável desta correção P0. A prioridade operacional se aplica igualmente à Califórnia e à Flórida. A decisão insere uma linha P0 no roadmap sem reclassificar o trabalho do scanner nem o PR #33. Alertas civis exigem estado publicado por autoridade e classificação determinística. A localização de pesquisa é independente da localização consentida para push. A conclusão depende de validação em produção, incluindo canais com cobertura parcial.
+
 
 ## D-253 — Leitura do scanner percebida sem olhar a lista (2026-11-30)
 

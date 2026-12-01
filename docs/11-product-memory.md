@@ -1,5 +1,7 @@
 # 11 — Product Memory
 
+**A publicação local pode anteceder ou escapar da agregação (01 Dec 2026, D-254).** O LAFD publicou ordem para endereços específicos em 30/11; o snapshot Cal OES trouxe avisos de Los Angeles, sem ordem no condado. Na Flórida, 67 linhas no dashboard não significam 67 reportes atuais. Os polígonos estaduais da FDEM são limites administrativos aproximados. Data de edição do ArcGIS não é emissão. Data textual da FDEM sem fuso só fornece limite conservador de frescor, nunca hora oficial de emissão.
+
 
 **Toda porta do Plano passa por `proposalKey` (30 Nov 2026, HPLAN-T10).** `save-items` e `generate` não calculam mais a chave pelo nome: AÇÃO → chave do nome; ITEM → raiz do catálogo (dada por quem propõe, ou nome idêntico sem acento/maiúscula/plural) ou `custom:<nome>`. Sem `kind` = ITEM. `requirementRowFor` só escreve `kind` quando veio, para escritas antigas (toggle, PATCH) não rebaixarem o tipo. Unidade do gerador ("litros") passa por `proposalUnit`. HOUSEHOLD-PLAN-001 v1.6 §3.3b, D-246.
 

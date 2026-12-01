@@ -1,5 +1,9 @@
 # 03 — Requirements
 
+## Official Evacuation Alerts (D-254)
+
+Ver [OFFICIAL-EVAC-001](../specs/OFFICIAL-EVAC-001.md) para classificação, cobertura, estados de confiança, consulta nacional e critérios de liberação.
+
 ---
 
 ## F01 — Authentication

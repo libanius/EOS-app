@@ -1,5 +1,21 @@
 # 09 — Build Status
 
+## 2026-12-01 — D-254 / Push dirigido preparado
+
+EVAC-T03 adiciona cruzamento de posição recente e precisa com polígonos explícitos, consentimento próprio, assinatura Web Push existente, VAPID compartilhado e trava atômica por usuário/zona/revisão. A liberação de envio por `OFFICIAL_EVACUATION_PUSH_ENABLED` fica desligada até teste em dispositivo autorizado. Testes isolados comprovam seleção de um destinatário, ausência de broadcast e deduplicação. Migrações aditivas `official_evacuations` e `official_evacuation_push` aplicadas no projeto EOS `alxurmgpyxjhvnliivbf`. Próximo passo, validar CI de #55 e confirmar a coleta automática e a leitura públicas após o deploy.
+
+## 2026-12-01 — D-254 / Boletim do LAFD e cadeia isolada
+
+PR [#55](https://github.com/libanius/EOS-app/pull/55). O índice do LAFD acrescenta dois boletins publicados, incluindo a ordem de 30/11, com vigência a confirmar e proveniência direta. A API local leu snapshots reais de quatro adaptadores em Postgres isolado. Verificações HTTP passaram para CA/Los Angeles (64 zonas deduplicadas com geometria e a ordem do LAFD), FL/Seminole (voluntária sem perímetro cadastral), Miami-Dade e NY (cobertura parcial) e estado inválido (400). Chromium isolado confirmou a tela de pesquisa, troca CA → FL → NY e a cópia offline rotulada com a última sincronização. O teste do componente usou service workers desativados. Nenhuma alteração ou envio em produção durante esses testes. Próximo passo, publicar leitura após CI e validar a primeira coleta orgânica. Push geográfico permanece no EVAC-T03.
+
+## 2026-12-01 — D-254 / EVAC-T02 em revisão
+
+Branch `codex/p0-official-evacuations`. Integração pública de zonas Genasys pelo LA County OEM traz 64 avisos com polígonos; a busca CA combina fontes por zona e ação com links de proveniência. Busca estadual/condal em Alertas, acesso por Signals e Pilot, polígonos confirmados no mapa e cache local rotulado com hora da coleta. O Service Worker usa rede para a API; a tela controla a leitura de sua cópia local. Links oficiais do LAFD, LA County, NWS e dos condados prioritários da FL acompanham a consulta. A suíte local passou com 1.264 testes. A [matriz](official-evacuation-coverage.md) contém os 67 reportes FL e evidência do incidente. Falta obter fonte local estruturada para ordens por endereço do LAFD e confirmar coberturas independentes na Flórida. Push de evacuação, execução em produção e teste de PWA real seguem como critérios abertos. O PR #33 é concorrente em Alertas, sem alterações nesta missão.
+
+## 2026-12-01 — D-254 / EVAC-T01 verificado localmente
+
+Adaptadores Cal OES/FDEM em `lib/evacuations`, consulta em `/api/evacuations` e coleta no cron existente. Comunicação direta ao vivo: 81 geometrias CA e 67 condados FL (nove registros de ação, inclusive levantamentos). TypeScript e 17 casos Jest passaram. Migração verificada em Postgres isolado (PGlite), incluindo escrita concorrente fora de ordem, histórico de geometria, retenção em falha e privilégios de anon. A execução local não altera produção. Próximo passo, EVAC-T02, integração de leitura e cobertura adicional, com as lacunas registradas na [matriz](official-evacuation-coverage.md).
+
 ## Operational handoff 2026-11-30 — aviso de leitura do scanner no iPhone (D-253)
 
 Primeiro teste do dono no iPhone (2026-11-30): o scanner leu e gravou, mas nada avisou a leitura e ele continuou apontando. Correção (spec v1.6 §4.8): moldura verde "✓ Lido" / "✓ +1" na câmera, áudio liberado no toque que abre a folha (`lib/scan-feedback.ts`), vibração pela API ou, no iPhone, pelo toque leve do iOS 18+. **Ainda falta conferir no iPhone depois desta correção** (som, toque leve e moldura); isso entra na ROOT-T08. Próximo: ROOT-T07.

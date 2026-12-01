@@ -28,6 +28,7 @@
  * métrico quando escolhido.
  */
 
+import OfficialEvacuations from './OfficialEvacuations'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ACTIVITIES, generateRecommendations } from '@/lib/weather/engine'
 import { KITS } from '@/lib/checklist'
@@ -543,6 +544,8 @@ export default function AlertsPage() {
       </div>
 
       {error && <div style={{ background: 'rgba(255,107,107,0.1)', border: '1px solid rgba(255,107,107,0.3)', borderRadius: 16, padding: '10px 14px', marginBottom: 12, fontSize: 13, color: '#ff8c8c' }}>⚠ {error}</div>}
+
+      <OfficialEvacuations language={language} />
 
       {/* ── Live Intelligence Network (D-043) — real multi-channel status ── */}
       <div style={{ marginBottom: 12 }}>

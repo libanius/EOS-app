@@ -90,6 +90,12 @@ const withPWA = nextPwa({
       handler: 'NetworkOnly',
       method: 'GET',
     },
+    // The evacuation screen owns its labelled offline snapshot.
+    {
+      urlPattern: /\/api\/evacuations(?:\?|$)/i,
+      handler: 'NetworkOnly',
+      method: 'GET',
+    },
     // API → network-first with 10s timeout; fallback to cache
     {
       urlPattern: /\/api\/.*$/i,

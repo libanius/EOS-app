@@ -16,6 +16,7 @@ const DEFAULTS = {
   cooldown_minutes: 30,
   basin_wide_tropical: false,
   push_enabled: true,
+  official_evacuation_push: false,
 }
 
 const MIGRATION_HINT = 'migration_pending'
@@ -37,7 +38,10 @@ export async function GET() {
     return NextResponse.json({ ...DEFAULTS, status: MIGRATION_HINT })
   }
 
-  return NextResponse.json({ ...DEFAULTS, ...(data ?? {}), status: 'ok' })
+  return NextResponse.json({
+    ...DEFAULTS, ...(data ?? {}), status: 'ok',
+    official_evacuation_available: process.env.OFFICIAL_EVACUATION_PUSH_ENABLED === 'true',
+  })
 }
 
 export async function PUT(req: Request) {
@@ -70,6 +74,9 @@ export async function PUT(req: Request) {
   if ('allow_critical_override' in body) patch.allow_critical_override = Boolean(body.allow_critical_override)
   if ('basin_wide_tropical' in body) patch.basin_wide_tropical = Boolean(body.basin_wide_tropical)
   if ('push_enabled' in body) patch.push_enabled = Boolean(body.push_enabled)
+  if (typeof body.official_evacuation_push === 'boolean') {
+    patch.official_evacuation_push = body.official_evacuation_push
+  }
   if ('cooldown_minutes' in body) {
     const n = Number(body.cooldown_minutes)
     // Below 5 minutes a storm sequence becomes a stream of buzzes; above a day

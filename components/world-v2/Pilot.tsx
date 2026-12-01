@@ -702,6 +702,9 @@ export default function Pilot({
               <span className="chat-id">
                 <strong className="t-title2">{c.title}</strong>
                 <em className="t-foot">{c.subtitleByState[ctx.riskState]}</em>
+                <Link href="/dashboard/alertas" className="t-foot">
+                  {language === 'pt' ? 'Evacuações oficiais' : 'Official evacuations'}
+                </Link>
               </span>
               <button type="button" className="chat-close" onClick={() => onOpenChange(false)} aria-label={c.close}>
                 <CloseIcon />

@@ -28,6 +28,7 @@ import type { WindSnapshot } from '@/lib/world/wind'
 import { blendCycloneWind, blowingToward } from '@/lib/world/wind'
 import { WindParticleLayer } from '@/lib/world/WindParticleLayer'
 import type { MapBaseMode } from '@/lib/world/providers'
+import type { regionalStatus } from '@/lib/evacuations/model'
 import type { StagedEvent } from '@/lib/staged-events'
 
 // D-064 §5: no mock overlays. This component used to invent three family pins
@@ -2113,6 +2114,55 @@ export default function WorldMap({ plateUrl, family = [], shelters = [], guidanc
       features: show ? windImpactFeatures({ ...(windForMap ?? {}), readings: activeWindReadings } as WindSnapshot) : [],
     })
   }, [windForMap, activeWindReadings, layers?.windImpact])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !readyRef.current) return
+    const sourceId = 'eos-evacuation-zones'
+    if (!layers?.alerts) {
+      const source = map.getSource(sourceId) as { setData(data: GeoJSON.FeatureCollection): void } | undefined
+      source?.setData(EMPTY_FC)
+      return
+    }
+    const abort = new AbortController()
+    let requestVersion = 0
+    if (!map.getSource(sourceId)) {
+      map.addSource(sourceId, { type: 'geojson', data: EMPTY_FC, attribution: 'California Governor’s Office of Emergency Services' })
+      map.addLayer({
+        id: sourceId, type: 'fill', source: sourceId,
+        paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.22, 'fill-outline-color': ['get', 'color'] },
+      })
+    }
+    const refresh = async () => {
+      const version = ++requestVersion
+      let features: GeoJSON.Feature[] = []
+      try {
+        const response = await fetch('/api/evacuations?state=CA', { cache: 'no-store', signal: abort.signal })
+        if (!response.ok) throw new Error('Source unavailable')
+        const result = await response.json() as ReturnType<typeof regionalStatus>
+        features = result.alerts.flatMap(alert => alert.active && alert.geometry ? [{
+          type: 'Feature',
+          geometry: alert.geometry,
+          properties: { color: alert.action === 'EVACUATION_WARNING' ? '#e5c447' : '#d37072', zone: alert.zone },
+        }] : [])
+      } catch {
+        // Clear the live layer when official geometry cannot be confirmed.
+      }
+      if (abort.signal.aborted || version !== requestVersion) return
+      const source = map.getSource(sourceId) as { setData(data: GeoJSON.FeatureCollection): void } | undefined
+      source?.setData({ type: 'FeatureCollection', features })
+    }
+    void refresh()
+    window.addEventListener('online', refresh)
+    window.addEventListener('offline', refresh)
+    const interval = window.setInterval(refresh, 60_000)
+    return () => {
+      abort.abort()
+      window.removeEventListener('online', refresh)
+      window.removeEventListener('offline', refresh)
+      window.clearInterval(interval)
+    }
+  }, [layers?.alerts, mapReadyNonce])
 
   /** Radar e alertas obedecem o interruptor sem serem recarregados. */
   useEffect(() => {
