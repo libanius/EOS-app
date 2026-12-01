@@ -5,6 +5,8 @@
 O proprietário autorizou execução, PR, migração aditiva e publicação verificável desta correção P0. A prioridade operacional se aplica igualmente à Califórnia e à Flórida. A decisão insere uma linha P0 no roadmap sem reclassificar o trabalho do scanner nem o PR #33. Alertas civis exigem estado publicado por autoridade e classificação determinística. A localização de pesquisa é independente da localização consentida para push. A conclusão depende de validação em produção, incluindo canais com cobertura parcial.
 
 
+A leitura regional foi publicada e confirmada em produção no PR #56. A cobertura civil permanece parcial. A preferência de evacuação exige consentimento por conta e a ativação do envio permanece condicionada a teste dirigido de dispositivo. A verificação de disponibilidade de uma fonte independente continua obrigatória antes de ampliar a cobertura declarada.
+
 ## D-253 — Leitura do scanner percebida sem olhar a lista (2026-11-30)
 
 No primeiro teste no iPhone, o dono continuou apontando para um código que já

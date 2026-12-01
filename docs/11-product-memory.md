@@ -1,5 +1,7 @@
 # 11 — Product Memory
 
+**Coleta e leitura têm provas independentes (01 Dec 2026, D-254).** Em produção, o cron gravava snapshots mesmo quando o caminho direto de leitura devolvia indisponibilidade. A RPC `read_official_evacuation_snapshots` passou o teste público no deploy de #56. O teste do componente sozinho também não capturou o retorno antecipado de Alertas quando faltava GPS. Testar a rota autenticada real, sem GPS, com Service Worker e queda de rede. O push de evacuação requer teste dirigido de dispositivo. O transporte em loopback e o teste mock de seleção são evidências separadas da exibição no iPhone.
+
 **A publicação local pode anteceder ou escapar da agregação (01 Dec 2026, D-254).** O LAFD publicou ordem para endereços específicos em 30/11; o snapshot Cal OES trouxe avisos de Los Angeles, sem ordem no condado. Na Flórida, 67 linhas no dashboard não significam 67 reportes atuais. Os polígonos estaduais da FDEM são limites administrativos aproximados. Data de edição do ArcGIS não é emissão. Data textual da FDEM sem fuso só fornece limite conservador de frescor, nunca hora oficial de emissão.
 
 

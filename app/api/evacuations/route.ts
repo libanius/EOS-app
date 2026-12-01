@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { countyKey, regionalStatus, SOURCE_LINKS, US_STATES, type SourceRecord } from '@/lib/evacuations/model'
 
 export const dynamic = 'force-dynamic'
+export const fetchCache = 'force-no-store'
 
 export async function GET(request: NextRequest) {
   const state = request.nextUrl.searchParams.get('state')?.trim().toUpperCase() ?? ''
@@ -12,9 +13,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid state or county' }, { status: 400, headers })
   }
   const local = state === 'CA' || state === 'FL'
-  const db = local ? createAdminClient() : null
+  const db = local
+    ? createAdminClient((request, options) => fetch(request, { ...options, cache: 'no-store' }))
+    : null
   if (local && !db) console.error('[official-evacuations] snapshot client unavailable')
-  const result = db ? await db.rpc('read_official_evacuation_snapshots', { p_state: state }) : null
+  const result = db ? await db.rpc('read_official_evacuation_snapshots', { p_state: state })
+    .setHeader('Cache-Control', 'no-cache, no-store') : null
   if (result?.error) console.error('[official-evacuations] snapshot read failed', state, result.error.code)
   const sources = result?.data as Record<string, SourceRecord> | null | undefined
   return NextResponse.json({
