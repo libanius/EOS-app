@@ -570,3 +570,7 @@ These have caused bugs. Never use the wrong names:
 - `resource_inventory.battery_percent` (not `battery`)
 - `resource_inventory.has_medical_kit` (not `medical_kit`)
 - `action_plans.priority` is `smallint` — must map string → int (CRITICAL=4, HIGH=3, MEDIUM=2, LOW=1)
+
+### Official evacuation push (D-254)
+
+`user_hazard_preferences.official_evacuation_push` guarda a autorização explícita, desligada inicialmente. `official_evacuation_push_claims` registra uma tentativa por usuário, zona e revisão. A tabela tem RLS e acesso somente do serviço. Coordenadas e chaves Web Push não são gravadas no histórico de entrega.

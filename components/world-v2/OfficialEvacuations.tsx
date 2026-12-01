@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import EvacuationPushPreference from './EvacuationPushPreference'
 import { countyKey, LOCAL_AUTHORITIES, SOURCE_LINKS, US_STATES, type Action, type regionalStatus } from '@/lib/evacuations/model'
 
 type Result = ReturnType<typeof regionalStatus>
@@ -126,6 +127,9 @@ export default function OfficialEvacuations({ language }: { language: 'pt' | 'en
         {result?.syncedAt && <small> · {t.sync} {format(result.syncedAt)}</small>}
       </p>}
       {region && <p>{t.limited}</p>}
+      {local && result?.sourceStatus && result.sourceStatus !== 'LIVE'
+        && result.status !== result.sourceStatus && !view?.state &&
+        <p>{local === 'CA' ? 'Cal OES' : 'FDEM'} · {t[result.sourceStatus]}</p>}
       {result?.countySourceStatus && <p>
         Los Angeles County · {view?.state ? t[view.state] : result.countySourceStatus === 'LIVE'
           ? t.source : t[result.countySourceStatus]}
@@ -133,7 +137,11 @@ export default function OfficialEvacuations({ language }: { language: 'pt' | 'en
       </p>}
       {result?.bulletinSourceStatus && result.bulletinSourceStatus !== 'LIVE' && !view?.state &&
         <p>Los Angeles Fire Department · {t[result.bulletinSourceStatus]}</p>}
-      {result?.countyReport && <p>{t.reported} · {result.countyReport.status}</p>}
+      {result?.countyReport && <p>
+        {t.reported} · {result.countyReport.status}
+        {(view?.state || !result.countyReportCurrent) && <small> · {t.previous}</small>}
+        {result.countyReport.reportDateLabel && <small> · {result.countyReport.reportDateLabel}</small>}
+      </p>}
       {result?.alerts.map(alert => (
         <article key={alert.id} style={{ padding: '8px 0', borderTop: '1px solid #3f3f46' }}>
           <strong>{language === 'pt' ? ptAction[alert.action] : alert.action.replace(/_/g, ' ')}</strong>
@@ -157,6 +165,7 @@ export default function OfficialEvacuations({ language }: { language: 'pt' | 'en
         {local && LOCAL_AUTHORITIES[local].map(authority =>
           <a key={authority.url} href={authority.url} target="_blank" rel="noreferrer">{authority.label}</a>)}
       </div>}
+      <EvacuationPushPreference language={language} />
     </section>
   )
 }

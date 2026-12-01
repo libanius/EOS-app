@@ -23,3 +23,7 @@ O mapa de emergência do condado de Los Angeles expõe um FeatureServer público
 ### Boletins por endereço
 
 O índice público do LAFD publica ordens por endereço sem necessariamente indicar validade estruturada, geometria ou cancelamento correlacionável. A leitura complementar cobre os primeiros 20 boletins do índice. O EOS mostra título, data publicada no título e link direto como boletim, com vigência a confirmar. Boletins desse canal nunca disparam push, nunca são interpolados em um polígono e nunca sustentam uma afirmação de ausência ou vigência. Se o índice mudar de formato, a coleta falha de forma explícita.
+
+### Entrega Web Push
+
+O primeiro acionamento usa ordem, obrigatória ou abrigo no local com zona poligonal vigente e atual. Exige preferência explícita do usuário, Web Push autorizado por conta e posição consentida registrada nos últimos 15 minutos. Assinaturas válidas são resolvidas pelo serviço de push existente. Revisões são identificadas por zona, ação e atualização estruturada, com reivindicação atômica antes do envio. Uma tentativa ambígua não é repetida automaticamente. Encerramentos/avisos voluntários continuam visíveis na consulta. O gate de operação permanece desligado até haver teste dirigido em dispositivo autorizado.

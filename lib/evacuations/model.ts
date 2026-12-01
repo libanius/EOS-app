@@ -44,7 +44,7 @@ export interface OfficialAlert {
 
 export interface Snapshot {
   alerts: OfficialAlert[]
-  counties: Record<string, { status: string; reportedAt: string | null }>
+  counties: Record<string, { status: string; reportedAt: string | null; reportDateLabel?: string | null }>
 }
 
 export interface SourceRecord {
@@ -75,19 +75,22 @@ export function isActive(alert: OfficialAlert, now: number) {
 type SourceStatus = 'LIVE' | 'SOURCE_UNAVAILABLE' | 'STALE_DATA'
 type RegionalStatus = 'ACTIVE_ALERT' | 'NO_ACTIVE_ALERTS' | 'PARTIAL_COVERAGE' | Exclude<SourceStatus, 'LIVE'>
 
+function within(value: string | null | undefined, now: number, maximumAge: number) {
+  const age = now - Date.parse(value ?? '')
+  return age >= 0 && age <= maximumAge
+}
+
 export function regionalStatus(source: SourceRecord | null, state: string, county: string, now: number, secondary?: SourceRecord | null, bulletinSource?: SourceRecord | null) {
   const sync = source?.last_success_at ?? null
-  const fresh = !!sync && now - Date.parse(sync) <= FRESHNESS_MS
   const reports = source?.snapshot?.counties ?? {}
   const localSource = state === 'CA' || state === 'FL'
-  const sourceStatus: SourceStatus | null = !localSource ? null : source?.last_error || !sync
-    ? 'SOURCE_UNAVAILABLE' : fresh ? 'LIVE' : 'STALE_DATA'
+  const sourceStatus = localSource ? sourceHealth(source, now) : null
   const alerts = (source?.snapshot?.alerts ?? [])
     .filter(alert => !county || countyKey(alert.county) === county)
     .map(alert => {
       const report = reports[countyKey(alert.county)]
       const current = sourceStatus === 'LIVE' && (state !== 'FL'
-        || !!report?.reportedAt && now - Date.parse(report.reportedAt) <= FL_REPORT_MS)
+        || within(report?.reportedAt, now, FL_REPORT_MS))
       const expired = alert.expiresAt !== null && Date.parse(alert.expiresAt) <= now
       return {
         ...alert,
@@ -97,8 +100,7 @@ export function regionalStatus(source: SourceRecord | null, state: string, count
       }
     })
   if (state === 'CA' && (!county || county === 'los angeles') && secondary?.snapshot) {
-    const countyLive = !secondary.last_error && !!secondary.last_success_at
-      && now - Date.parse(secondary.last_success_at) <= FRESHNESS_MS
+    const countyLive = sourceHealth(secondary, now) === 'LIVE'
     for (const alert of secondary.snapshot.alerts) {
       const index = alerts.findIndex(existing => existing.zone === alert.zone && existing.action === alert.action)
       const local = { ...alert, current: countyLive, active: countyLive && isActive(alert, now) }
@@ -120,11 +122,12 @@ export function regionalStatus(source: SourceRecord | null, state: string, count
     alerts.unshift(...bulletinSource.snapshot.alerts.map(alert => ({ ...alert, current: false, active: false })))
   }
   const countyReport = Object.prototype.hasOwnProperty.call(reports, county) ? reports[county] : null
-  const verifiedEmpty = state === 'FL' && sourceStatus === 'LIVE' && countyReport?.status === 'No Evacuations'
-    && !!countyReport.reportedAt && now - Date.parse(countyReport.reportedAt) <= FL_REPORT_MS
+  const countyReportCurrent = sourceStatus === 'LIVE' && within(countyReport?.reportedAt, now, FL_REPORT_MS)
+  const verifiedEmpty = state === 'FL' && countyReportCurrent && countyReport?.status === 'No Evacuations'
+  const countyReportStale = countyReport?.status === 'No Evacuations' && !countyReportCurrent
   const status: RegionalStatus = alerts.some(alert => alert.active) ? 'ACTIVE_ALERT'
       : sourceStatus === 'SOURCE_UNAVAILABLE' ? sourceStatus
-      : sourceStatus === 'STALE_DATA' || alerts.some(alert => !alert.bulletinTitle && !alert.current && isActive(alert, now)) ? 'STALE_DATA'
+      : sourceStatus === 'STALE_DATA' || countyReportStale || alerts.some(alert => !alert.bulletinTitle && !alert.current && isActive(alert, now)) ? 'STALE_DATA'
       : verifiedEmpty ? 'NO_ACTIVE_ALERTS' : 'PARTIAL_COVERAGE'
   return {
     alerts,
@@ -132,11 +135,9 @@ export function regionalStatus(source: SourceRecord | null, state: string, count
     status,
     coverage: 'PARTIAL_COVERAGE' as const,
     countyReport,
+    countyReportCurrent,
     bulletinSourceStatus: includesLosAngeles ? sourceHealth(bulletinSource, now) : null,
-    countySourceStatus: includesLosAngeles
-      ? secondary?.last_error || !secondary?.last_success_at ? 'SOURCE_UNAVAILABLE' as const
-        : now - Date.parse(secondary.last_success_at) <= FRESHNESS_MS ? 'LIVE' as const : 'STALE_DATA' as const
-      : null,
+    countySourceStatus: includesLosAngeles ? sourceHealth(secondary, now) : null,
     syncedAt: sync,
     countySyncedAt: includesLosAngeles ? secondary?.last_success_at ?? null : null,
     bulletinSyncedAt: includesLosAngeles ? bulletinSource?.last_success_at ?? null : null,
@@ -158,5 +159,5 @@ export const LOCAL_AUTHORITIES = {
 
 function sourceHealth(source: SourceRecord | null | undefined, now: number): SourceStatus {
   if (source?.last_error || !source?.last_success_at) return 'SOURCE_UNAVAILABLE'
-  return now - Date.parse(source.last_success_at) <= FRESHNESS_MS ? 'LIVE' : 'STALE_DATA'
+  return within(source.last_success_at, now, FRESHNESS_MS) ? 'LIVE' : 'STALE_DATA'
 }

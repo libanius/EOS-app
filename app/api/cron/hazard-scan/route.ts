@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server'
+import { deliverOfficialEvacuations } from '@/lib/evacuations/delivery'
 import { ingestOfficialEvacuations } from '@/lib/evacuations/ingest'
 import { runHazardScan } from '@/lib/hazards/scan'
 
@@ -42,7 +43,10 @@ async function handle(req: NextRequest) {
 
   const [summary, evacuations] = await Promise.all([
     runHazardScan(),
-    ingestOfficialEvacuations().catch(() => ({ error: 'Official evacuation ingestion failed' })),
+    ingestOfficialEvacuations().then(async sources => ({
+      sources,
+      push: await deliverOfficialEvacuations().catch(() => ({ status: 'unavailable' })),
+    })).catch(() => ({ error: 'Official evacuation ingestion failed' })),
   ])
   // 200 even with per-location errors: a scheduler retrying the whole sweep
   // because one city timed out would re-scan every other city for nothing.

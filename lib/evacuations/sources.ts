@@ -127,7 +127,11 @@ export function normalizeFlorida(features: Feature[]): Snapshot {
     if (!key || Object.prototype.hasOwnProperty.call(counties, key)) throw new Error('Duplicate FDEM county record')
     // The evacuation timestamp itself has no documented zone. entrydate is a
     // county row timestamp and can be newer than the evacuation field.
-    counties[key] = { status, reportedAt: floridaFreshnessBound(p.evacuation_last_update) }
+    counties[key] = {
+      status,
+      reportedAt: floridaFreshnessBound(p.evacuation_last_update),
+      reportDateLabel: str(p.evacuation_last_update),
+    }
     const action = classify(status)
     if (!action) {
       if (!['No Evacuations', 'Not Reporting', 'Information'].includes(status)) throw new Error('Unknown FDEM evacuation status')

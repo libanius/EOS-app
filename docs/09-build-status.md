@@ -1,5 +1,9 @@
 # 09 — Build Status
 
+## 2026-12-01 — D-254 / Push dirigido preparado
+
+EVAC-T03 adiciona cruzamento de posição recente e precisa com polígonos explícitos, consentimento próprio, assinatura Web Push existente, VAPID compartilhado e trava atômica por usuário/zona/revisão. A liberação de envio por `OFFICIAL_EVACUATION_PUSH_ENABLED` fica desligada até teste em dispositivo autorizado. Testes isolados comprovam seleção de um destinatário, ausência de broadcast e deduplicação. Migrações aditivas `official_evacuations` e `official_evacuation_push` aplicadas no projeto EOS `alxurmgpyxjhvnliivbf`. Próximo passo, validar CI de #55 e confirmar a coleta automática e a leitura públicas após o deploy.
+
 ## 2026-12-01 — D-254 / Boletim do LAFD e cadeia isolada
 
 PR [#55](https://github.com/libanius/EOS-app/pull/55). O índice do LAFD acrescenta dois boletins publicados, incluindo a ordem de 30/11, com vigência a confirmar e proveniência direta. A API local leu snapshots reais de quatro adaptadores em Postgres isolado. Verificações HTTP passaram para CA/Los Angeles (64 zonas deduplicadas com geometria e a ordem do LAFD), FL/Seminole (voluntária sem perímetro cadastral), Miami-Dade e NY (cobertura parcial) e estado inválido (400). Chromium isolado confirmou a tela de pesquisa, troca CA → FL → NY e a cópia offline rotulada com a última sincronização. O teste do componente usou service workers desativados. Nenhuma alteração ou envio em produção durante esses testes. Próximo passo, publicar leitura após CI e validar a primeira coleta orgânica. Push geográfico permanece no EVAC-T03.
