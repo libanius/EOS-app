@@ -1,5 +1,13 @@
 # 09 — Build Status
 
+## 2026-12-01 — D-254 / Leitura e coleta verificadas em produção
+
+[PR #56](https://github.com/libanius/EOS-app/pull/56), [commit 82d70053](https://github.com/libanius/EOS-app/commit/82d70053b6f157c98a8dd6d83a970b7d70a0412c) e [deploy Vercel dpl_2NU82h9RhKdct9rEGTiRJEN4UnDQ](https://vercel.com/eoss-projects-97f5e8b4/eos-app/2NU82h9RhKdct9rEGTiRJEN4UnDQ) READY. O Supabase registrou coletas às 15h20 e 15h30 UTC das quatro fontes, com 156 revisões registradas. A API pública de produção retornou 64 avisos poligonais de Los Angeles e dois boletins do LAFD. FL retornou reporte desatualizado para Broward, Palm Beach e Seminole, cobertura parcial para Miami-Dade e nove registros de ação no estado. NY retornou cobertura parcial, conforme a matriz.
+
+O [CI](https://github.com/libanius/EOS-app/actions/runs/46678612899) passou. Foram confirmados 1.270 testes, 24 focados em evacuações, migrações e histórico em Postgres isolado e pesquisa sem GPS em Chromium com Service Worker ativo. Signals e Pilot levaram à tela de Alertas no fluxo autenticado isolado. O mapa real montou a camada MapLibre com 81 polígonos capturados da API de produção, usando um mapa-base isolado. O Web Push foi testado em TLS loopback com um destinatário, payload criptografado, assinatura VAPID e HTTP 201. Não houve envio a aparelhos reais nem rotação de credenciais. A varredura de produção registrou push de evacuação desabilitado, zero autorizações e zero tentativas.
+
+EVAC-T03 continua aberto. Falta confirmar entrega em um dispositivo autorizado via inscrição escolhida no próprio PWA. Sem perímetros específicos de evacuação, a FDEM não permite ativar push geográfico para suas linhas administrativas. O feed IPAWS Live depende do procedimento da FEMA. [Matriz de fontes](official-evacuation-coverage.md).
+
 ## 2026-12-01 — D-254 / Primeira coleta em produção e correção de leitura
 
 O cron gravou em produção os quatro snapshots às 15h20 UTC, sem erro. Foram 81 registros CA, 64 LA County, dois boletins LAFD e nove registros de ação FL com inventário dos 67 condados. A primeira versão da API ainda devolveu indisponibilidade depois da coleta. A RPC de leitura dedicada `20261201152312` devolveu as chaves das fontes esperadas no Supabase de produção e passou no teste de privilégios em Postgres isolado. A confirmação pública depende do novo deploy. A rota real de Alertas foi testada com Chromium, conta isolada sem localização e Service Worker ativo. Exibiu dados CA e o boletim LAFD e, ao desligar a rede, exibiu a cópia offline com a hora da sincronização.
