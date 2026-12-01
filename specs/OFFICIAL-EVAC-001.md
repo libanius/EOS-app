@@ -16,7 +16,7 @@ Verificar as duas fontes estaduais e a fonte federal, revisão histórica, pesqu
 
 ## Interface da primeira entrega
 
-A consulta de Alertas usa seletor de estado e filtro exato de condado opcionais, sem GPS. Signals aponta para essa consulta. O mapa usa somente polígonos de ações atuais e rotula a respectiva camada. Cópia local conserva horário da última coleta e, fora de rede, não afirma vigência. Links locais acompanham as consultas parciais. O feed RSS geral do LAFD não se mostrou uma fonte de avisos recentes. A validação e o monitoramento de uma integração LAFD/LA County independente continuam no EVAC-T02.
+A consulta de Alertas usa seletor de estado e filtro exato de condado opcionais, sem GPS. A consulta permanece montada quando a localização está ausente, atrasada ou muda. A localização só habilita o painel meteorológico abaixo. Signals aponta para essa consulta. O mapa usa somente polígonos de ações atuais e rotula a respectiva camada. Cópia local conserva horário da última coleta e, fora de rede, não afirma vigência. Links locais acompanham as consultas parciais. O feed RSS geral do LAFD não se mostrou uma fonte de avisos recentes. A validação e o monitoramento de uma integração LAFD/LA County independente continuam no EVAC-T02.
 
 O mapa de emergência do condado de Los Angeles expõe um FeatureServer público de zonas Genasys. O adaptador aceita somente registros públicos, operacionais e ativos com rótulo explícito de evacuação. Cal OES e LA County com a mesma zona e mesma ação aparecem uma vez, conservando a proveniência de ambas. A cobertura LAFD por endereço continua distinta da cobertura zonal.
 
@@ -27,3 +27,5 @@ O índice público do LAFD publica ordens por endereço sem necessariamente indi
 ### Entrega Web Push
 
 O primeiro acionamento usa ordem, obrigatória ou abrigo no local com zona poligonal vigente e atual. Exige preferência explícita do usuário, Web Push autorizado por conta e posição consentida registrada nos últimos 15 minutos. Assinaturas válidas são resolvidas pelo serviço de push existente. Revisões são identificadas por zona, ação e atualização estruturada, com reivindicação atômica antes do envio. Uma tentativa ambígua não é repetida automaticamente. Encerramentos/avisos voluntários continuam visíveis na consulta. O gate de operação permanece desligado até haver teste dirigido em dispositivo autorizado.
+
+A leitura de snapshots usa uma RPC `security invoker`, disponível apenas para `service_role`. A RPC devolve um objeto indexado pelos IDs da fonte referente ao estado. A API permanece pública e apresenta indisponibilidade quando a leitura falha.

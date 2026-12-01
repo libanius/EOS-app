@@ -99,3 +99,129 @@ Status do campo de evacuação da FDEM na coleta de 01/12/2026. A situação pod
 | Wakulla County | Evacuation Lifted |
 | Walton County | Evacuation Lifted |
 | Washington County | No Evacuations |
+
+## Matriz dos 50 estados
+
+O EOS mantém NOAA/NWS no serviço meteorológico. O portal NWS não indica cobertura civil verificada na matriz.
+
+| Estado | Cobertura civil confirmada |
+|---|---|
+| AL | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| AK | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| AZ | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| AR | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| CA | Cal OES parcial. LA County OEM/Genasys e boletins LAFD. Cobertura municipal variável. |
+| CO | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| CT | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| DE | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| FL | FDEM/SERT com 67 registros. Frescor e reporte dependem de cada condado. |
+| GA | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| HI | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| ID | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| IL | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| IN | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| IA | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| KS | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| KY | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| LA | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| ME | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| MD | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| MA | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| MI | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| MN | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| MS | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| MO | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| MT | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| NE | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| NV | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| NH | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| NJ | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| NM | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| NY | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| NC | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| ND | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| OH | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| OK | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| OR | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| PA | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| RI | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| SC | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| SD | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| TN | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| TX | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| UT | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| VT | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| VA | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| WA | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| WV | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| WI | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+| WY | Consulta disponível. Fonte civil estadual ou municipal ainda não verificada. |
+
+### Referências históricas para testes isolados
+
+A [tabela IPAWS Archive da FEMA](https://gis.fema.gov/arcgis/rest/services/FEMA/IPAWS_Archive/FeatureServer/1) identificou o boletim real de LA City Public Alerts “Evacuation Warning Lifted (Rain Storm)”, emitido em 20/11/2026 00:08:11 UTC. O evento CAP é “Local Area Emergency”. Isso confirma que o título e o tipo CAP podem comunicar dimensões diferentes. A [FEMA documenta um atraso de 24 horas](https://gis.fema.gov/arcgis/rest/services/FEMA/IPAWS_Archive/FeatureServer). O arquivo é material para validação histórica isolada.
+
+## Inventário dos 58 condados CA
+
+Em 01/12/2026, o inventário registrava 51 condados em uso, três fontes desabilitadas e quatro sem dados. Os campos abaixo medem disponibilidade no inventário. Vigência e completude exigem consulta aos emissores locais. [California Evacuation Inventory, Cal OES](https://www.arcgis.com/home/item.html?id=c685585b99da416fa6ab70027597ad47)
+
+| Condado | Fonte registrada | Uso pelo Cal OES | Aquisição |
+|---|---|---|---|
+| Alameda | Zonehaven | Yes | Acquired |
+| Alpine | County | No | Disabled |
+| Amador | County | Yes | Acquired |
+| Butte | County | Yes | Acquired |
+| Calaveras | Zonehaven | Yes | Acquired |
+| Colusa | County | Yes | Acquired |
+| Contra Costa | Zonehaven | Yes | Acquired |
+| Del Norte | Zonehaven | Yes | Acquired |
+| El Dorado | County | Yes | Acquired |
+| Fresno | County | Yes | Acquired |
+| Glenn | County | Yes | Acquired |
+| Humboldt | Zonehaven | Yes | Acquired |
+| Imperial | — | No | No Data |
+| Inyo | Zonehaven | Yes | Acquired |
+| Kern | Zonehaven | Yes | Acquired |
+| Kings | — | No | No Data |
+| Lake | Zonehaven | Yes | Acquired |
+| Lassen | Zonehaven | Yes | Acquired |
+| Los Angeles | Zonehaven | Yes | Acquired |
+| Madera | Zonehaven | Yes | Acquired |
+| Marin | Zonehaven | Yes | Acquired |
+| Mariposa | County | Yes | Acquired |
+| Mendocino | Zonehaven | Yes | Acquired |
+| Merced | — | No | No Data |
+| Modoc | Zonehaven | Yes | Acquired |
+| Mono | Zonehaven | Yes | Acquired |
+| Monterey | Zonehaven | Yes | Acquired |
+| Napa | Zonehaven | Yes | Acquired |
+| Nevada | Zonehaven | Yes | Acquired |
+| Orange | County | Yes | Acquired |
+| Placer | County | Yes | Acquired |
+| Plumas | Zonehaven | Yes | Acquired |
+| Riverside | Zonehaven | Yes | Acquired |
+| Sacramento | County | No | Disabled |
+| San Benito | County | Yes | Acquired |
+| San Bernardino | County | Yes | Acquired |
+| San Diego | Zonehaven | Yes | Acquired |
+| San Francisco | — | No | No Data |
+| San Joaquin | County | Yes | Acquired |
+| San Luis Obispo | County | Yes | Acquired |
+| San Mateo | Zonehaven | Yes | Acquired |
+| Santa Barbara | Zonehaven | Yes | Acquired |
+| Santa Clara | Zonehaven | Yes | Acquired |
+| Santa Cruz | Zonehaven | Yes | Acquired |
+| Shasta | Zonehaven | Yes | Acquired |
+| Sierra | Zonehaven | Yes | Acquired |
+| Siskiyou | Zonehaven | Yes | Acquired |
+| Solano | Zonehaven | Yes | Acquired |
+| Sonoma | County | Yes | Acquired |
+| Stanislaus | County | No | Disabled |
+| Sutter | Zonehaven | Yes | Acquired |
+| Tehama | Zonehaven | Yes | Acquired |
+| Trinity | Zonehaven | Yes | Acquired |
+| Tulare | Zonehaven | Yes | Acquired |
+| Tuolumne | County | Yes | Acquired |
+| Ventura | County | Yes | Acquired |
+| Yolo | Zonehaven | Yes | Acquired |
+| Yuba | Zonehaven | Yes | Acquired |
