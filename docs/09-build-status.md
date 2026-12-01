@@ -1,5 +1,9 @@
 # 09 — Build Status
 
+## 2026-12-01 — D-254 / Publicação de produção
+
+O [PR #55](https://github.com/libanius/EOS-app/pull/55) foi integrado no commit [83378427](https://github.com/libanius/EOS-app/commit/83378427a3146e2bcac6a356ad42dc69f7b856a7) após [CI](https://github.com/libanius/EOS-app/actions/runs/46675308943) e preview aprovados. O [deploy de produção](https://vercel.com/eoss-projects-97f5e8b4/eos-app/CQxvpBSY7QfNoi4PWZBbqVWRUgWq) está READY e serve `eos-app-fawn.vercel.app`. O teste antes da primeira coleta confirmou `SOURCE_UNAVAILABLE` para CA e FL e `PARTIAL_COVERAGE` para NY. As migrações Supabase foram registradas com versões `20261201150019` e `20261201150414`. Os nomes dos arquivos agora correspondem ao ledger de produção.
+
 ## 2026-12-01 — D-254 / Push dirigido preparado
 
 EVAC-T03 adiciona cruzamento de posição recente e precisa com polígonos explícitos, consentimento próprio, assinatura Web Push existente, VAPID compartilhado e trava atômica por usuário/zona/revisão. A liberação de envio por `OFFICIAL_EVACUATION_PUSH_ENABLED` fica desligada até teste em dispositivo autorizado. Testes isolados comprovam seleção de um destinatário, ausência de broadcast e deduplicação. Migrações aditivas `official_evacuations` e `official_evacuation_push` aplicadas no projeto EOS `alxurmgpyxjhvnliivbf`. Próximo passo, validar CI de #55 e confirmar a coleta automática e a leitura públicas após o deploy.

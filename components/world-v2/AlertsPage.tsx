@@ -487,27 +487,6 @@ export default function AlertsPage() {
 
   // ── Render states ─────────────────────────────────────────────────────────
 
-  /*
-   * A faixa entra nos DOIS ramos de retorno.
-   *
-   * Em NAV-T04 este mesmo descuido deixou `PlanPage` sem navegação no caminho
-   * de quem não tem círculo: um beco sem saída que só existia para quem tinha
-   * MENOS dado. Quem não deu permissão de localização cai aqui — e é
-   * justamente quem mais precisa de uma saída com nome.
-   */
-  if (!coords && !loading) return (
-    <div className="wv2 wv2-weather" data-risk="safe" data-ready="true">
-      <WorldNav />
-      <div style={{ padding: '40px 20px', textAlign: 'center' }}>
-      <div style={{ fontSize: 48, marginBottom: 16 }}>📍</div>
-      <p style={{ color: '#a1a1aa', fontSize: 14, marginBottom: 12 }}>
-        {t('alerts.needLocation')}
-      </p>
-      <a href="/family/ficha" style={{ color: AC, fontSize: 13, fontWeight: 700 }}>{t('alerts.setLocation')}</a>
-      </div>
-    </div>
-  )
-
   const cur = snapshot?.current
   const aqi = snapshot?.air_quality
 
@@ -516,7 +495,17 @@ export default function AlertsPage() {
   return (
     <div className="wv2 wv2-weather" data-risk="safe" data-ready="true">
       <WorldNav />
+      <OfficialEvacuations language={language} />
 
+      {!coords && !loading ? (
+        <div style={{ padding: '40px 20px', textAlign: 'center' }}>
+          <div style={{ fontSize: 48, marginBottom: 16 }}>📍</div>
+          <p style={{ color: '#a1a1aa', fontSize: 14, marginBottom: 12 }}>
+            {t('alerts.needLocation')}
+          </p>
+          <a href="/family/ficha" style={{ color: AC, fontSize: 13, fontWeight: 700 }}>{t('alerts.setLocation')}</a>
+        </div>
+      ) : <>
       {/* ── Header ── */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
         <div>
@@ -544,8 +533,6 @@ export default function AlertsPage() {
       </div>
 
       {error && <div style={{ background: 'rgba(255,107,107,0.1)', border: '1px solid rgba(255,107,107,0.3)', borderRadius: 16, padding: '10px 14px', marginBottom: 12, fontSize: 13, color: '#ff8c8c' }}>⚠ {error}</div>}
-
-      <OfficialEvacuations language={language} />
 
       {/* ── Live Intelligence Network (D-043) — real multi-channel status ── */}
       <div style={{ marginBottom: 12 }}>
@@ -923,6 +910,7 @@ export default function AlertsPage() {
           ✓ {savedMsg}
         </div>
       )}
+      </>}
     </div>
   )
 }
