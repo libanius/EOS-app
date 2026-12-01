@@ -1,3 +1,4 @@
+import { fetchLafdBulletins } from './lafd'
 import { classify, countyKey, SOURCE_LINKS, type Geometry, type OfficialAlert, type Snapshot } from './model'
 
 const arcgis = 'https://services.arcgis.com/'
@@ -175,6 +176,7 @@ export function normalizeLosAngeles(features: Feature[]): Snapshot {
 }
 
 export const evacuationSources = {
+  LAFD: fetchLafdBulletins,
   CA: async () => normalizeCalifornia(await fetchCalifornia()),
   LA: async () => normalizeLosAngeles(await fetchFeatures(LA, 'OBJECTID',
     'zone_id,city_abbr,MapLabel,Release,Archive,ActiveStat,IncidentNm,Details,AlertMessage,last_update', true)),

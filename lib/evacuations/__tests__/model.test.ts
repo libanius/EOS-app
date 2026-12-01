@@ -1,3 +1,4 @@
+import { readLafdBulletins } from '../lafd'
 import { classify, regionalStatus, US_STATES, type SourceRecord } from '../model'
 import { normalizeCalifornia, normalizeFlorida, normalizeLosAngeles } from '../sources'
 
@@ -90,4 +91,19 @@ test('deduplicates a shared Cal OES and LA County zone with provenance', () => {
   const failedCounty = { ...fresh(secondary), last_error: 'timeout' }
   expect(regionalStatus(fresh(), 'CA', 'los angeles', now, failedCounty).alerts[0].id).toBe(record.id)
   expect(regionalStatus(null, 'CA', 'los angeles', now, fresh(secondary)).status).toBe('ACTIVE_ALERT')
+})
+
+
+test('surfaces the verified LAFD address-specific bulletin without inferring active status', () => {
+  const path = '/alert/update-evacuation-order-palisadeshurstsunset-burn-scars-11302026'
+  const html = `<h2 class="alert-node-title"><a href="${path}" hreflang="en">Update EVACUATION ORDER - Palisades/Hurst/Sunset Burn Scars 11/30/2026</a></h2>
+  <h2 class="alert-node-title"><a href="/alert/weather">Flood Watch 11/30/2026</a></h2>`
+  const alerts = readLafdBulletins(html)
+  expect(alerts).toHaveLength(1)
+  expect(alerts[0]).toMatchObject({ action: 'EVACUATION_ORDER', url: 'https://lafd.org' + path, geometry: null })
+  const view = regionalStatus(fresh({ alerts: [], counties: {} }), 'CA', 'los angeles', now, null, fresh({ alerts, counties: {} }))
+  expect(view.status).toBe('PARTIAL_COVERAGE')
+  expect(view.alerts[0]).toMatchObject({ active: false, current: false })
+  expect(view.bulletinSourceStatus).toBe('LIVE')
+  expect(() => readLafdBulletins('<h1>Maintenance</h1>')).toThrow('LAFD alert index format unavailable')
 })

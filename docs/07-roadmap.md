@@ -5,8 +5,8 @@
 | Task | Status | Aceite |
 |---|---|---|
 | EVAC-T01 | ✅ COMPLETE (local e fontes ao vivo) | Evidências e ingestão estadual CA + FL, contrato de saúde, histórico e consulta nacional |
-| EVAC-T02 | IN PROGRESS | Autoridades locais e alternativas federais, integração Signals, mapa, Pilot e offline |
-| EVAC-T03 | PENDING | Push geográfico controlado, CI, publicação e validação de produção |
+| EVAC-T02 | ✅ COMPLETE (integrações disponíveis e teste isolado) | Autoridades locais e alternativas federais, integração Signals, mapa, Pilot e offline |
+| EVAC-T03 | IN PROGRESS | Push geográfico controlado, CI, publicação e validação de produção |
 
 
 ## Operational hotfix ALERT-T10 — iPhone Web Push self-test (2026-11-23)

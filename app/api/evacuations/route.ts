@@ -14,11 +14,12 @@ export async function GET(request: NextRequest) {
   const local = state === 'CA' || state === 'FL'
   const db = createAdminClient()
   const result = local && db ? await db.from('official_evacuation_sources')
-    .select('source,snapshot,last_success_at,last_error').in('source', state === 'CA' ? ['CA', 'LA'] : ['FL']) : null
+    .select('source,snapshot,last_success_at,last_error').in('source', state === 'CA' ? ['CA', 'LA', 'LAFD'] : ['FL']) : null
   if (result?.error) console.error('[official-evacuations] snapshot read failed', state, result.error.code)
   return NextResponse.json({
     state, county, sourceUrl: local ? SOURCE_LINKS[state] : null,
     ...regionalStatus(result?.data?.find(row => row.source === state) ?? null, state, county, Date.now(),
-      result?.data?.find(row => row.source === 'LA') ?? null),
+      result?.data?.find(row => row.source === 'LA') ?? null,
+      result?.data?.find(row => row.source === 'LAFD') ?? null),
   }, { headers })
 }

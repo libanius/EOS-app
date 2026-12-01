@@ -38,6 +38,7 @@ export interface OfficialAlert {
   expiresAt: string | null
   url: string
   additionalSources?: string[]
+  bulletinTitle?: string
   geometry: Geometry | null
 }
 
@@ -55,6 +56,7 @@ export interface SourceRecord {
 export const SOURCE_LINKS = {
   CA: 'https://www.arcgis.com/home/item.html?id=3ba86748155e4582954d6a0c217ecd3c',
   FL: 'https://www.floridadisaster.org/evacuation-orders/',
+  LAFD: 'https://lafd.org/alerts',
   LA: 'https://lacounty.maps.arcgis.com/apps/webappviewer/index.html?id=695f0c805ba046b28c84da79bbf252dc',
 }
 
@@ -73,7 +75,7 @@ export function isActive(alert: OfficialAlert, now: number) {
 type SourceStatus = 'LIVE' | 'SOURCE_UNAVAILABLE' | 'STALE_DATA'
 type RegionalStatus = 'ACTIVE_ALERT' | 'NO_ACTIVE_ALERTS' | 'PARTIAL_COVERAGE' | Exclude<SourceStatus, 'LIVE'>
 
-export function regionalStatus(source: SourceRecord | null, state: string, county: string, now: number, secondary?: SourceRecord | null) {
+export function regionalStatus(source: SourceRecord | null, state: string, county: string, now: number, secondary?: SourceRecord | null, bulletinSource?: SourceRecord | null) {
   const sync = source?.last_success_at ?? null
   const fresh = !!sync && now - Date.parse(sync) <= FRESHNESS_MS
   const reports = source?.snapshot?.counties ?? {}
@@ -113,12 +115,16 @@ export function regionalStatus(source: SourceRecord | null, state: string, count
       }
     }
   }
+  const includesLosAngeles = state === 'CA' && (!county || county === 'los angeles')
+  if (includesLosAngeles && bulletinSource?.snapshot) {
+    alerts.unshift(...bulletinSource.snapshot.alerts.map(alert => ({ ...alert, current: false, active: false })))
+  }
   const countyReport = Object.prototype.hasOwnProperty.call(reports, county) ? reports[county] : null
   const verifiedEmpty = state === 'FL' && sourceStatus === 'LIVE' && countyReport?.status === 'No Evacuations'
     && !!countyReport.reportedAt && now - Date.parse(countyReport.reportedAt) <= FL_REPORT_MS
   const status: RegionalStatus = alerts.some(alert => alert.active) ? 'ACTIVE_ALERT'
       : sourceStatus === 'SOURCE_UNAVAILABLE' ? sourceStatus
-      : sourceStatus === 'STALE_DATA' || alerts.some(alert => !alert.current && isActive(alert, now)) ? 'STALE_DATA'
+      : sourceStatus === 'STALE_DATA' || alerts.some(alert => !alert.bulletinTitle && !alert.current && isActive(alert, now)) ? 'STALE_DATA'
       : verifiedEmpty ? 'NO_ACTIVE_ALERTS' : 'PARTIAL_COVERAGE'
   return {
     alerts,
@@ -126,12 +132,14 @@ export function regionalStatus(source: SourceRecord | null, state: string, count
     status,
     coverage: 'PARTIAL_COVERAGE' as const,
     countyReport,
-    countySourceStatus: state === 'CA' && (!county || county === 'los angeles')
+    bulletinSourceStatus: includesLosAngeles ? sourceHealth(bulletinSource, now) : null,
+    countySourceStatus: includesLosAngeles
       ? secondary?.last_error || !secondary?.last_success_at ? 'SOURCE_UNAVAILABLE' as const
         : now - Date.parse(secondary.last_success_at) <= FRESHNESS_MS ? 'LIVE' as const : 'STALE_DATA' as const
       : null,
     syncedAt: sync,
-    countySyncedAt: secondary?.last_success_at ?? null,
+    countySyncedAt: includesLosAngeles ? secondary?.last_success_at ?? null : null,
+    bulletinSyncedAt: includesLosAngeles ? bulletinSource?.last_success_at ?? null : null,
   }
 }
 
@@ -143,7 +151,12 @@ export const LOCAL_AUTHORITIES = {
   FL: [
     { label: 'Broward County', url: 'https://www.broward.org/emergency/Pages/Default.aspx' },
     { label: 'Palm Beach County', url: 'https://discover.pbc.gov/oem/Pages/default.aspx' },
-    { label: 'Miami-Dade County', url: 'https://www.miamidade.gov/global/emergency/home.page' },
+    { label: 'Miami-Dade County', url: 'https://www.miamidade.gov/global/emergency/activation/home.page' },
     { label: 'Florida County Emergency Management', url: 'https://www.floridadisaster.org/counties' },
   ],
+}
+
+function sourceHealth(source: SourceRecord | null | undefined, now: number): SourceStatus {
+  if (source?.last_error || !source?.last_success_at) return 'SOURCE_UNAVAILABLE'
+  return now - Date.parse(source.last_success_at) <= FRESHNESS_MS ? 'LIVE' : 'STALE_DATA'
 }

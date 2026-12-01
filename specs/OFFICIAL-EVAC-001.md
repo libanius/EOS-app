@@ -19,3 +19,7 @@ Verificar as duas fontes estaduais e a fonte federal, revisão histórica, pesqu
 A consulta de Alertas usa seletor de estado e filtro exato de condado opcionais, sem GPS. Signals aponta para essa consulta. O mapa usa somente polígonos de ações atuais e rotula a respectiva camada. Cópia local conserva horário da última coleta e, fora de rede, não afirma vigência. Links locais acompanham as consultas parciais. O feed RSS geral do LAFD não se mostrou uma fonte de avisos recentes. A validação e o monitoramento de uma integração LAFD/LA County independente continuam no EVAC-T02.
 
 O mapa de emergência do condado de Los Angeles expõe um FeatureServer público de zonas Genasys. O adaptador aceita somente registros públicos, operacionais e ativos com rótulo explícito de evacuação. Cal OES e LA County com a mesma zona e mesma ação aparecem uma vez, conservando a proveniência de ambas. A cobertura LAFD por endereço continua distinta da cobertura zonal.
+
+### Boletins por endereço
+
+O índice público do LAFD publica ordens por endereço sem necessariamente indicar validade estruturada, geometria ou cancelamento correlacionável. A leitura complementar cobre os primeiros 20 boletins do índice. O EOS mostra título, data publicada no título e link direto como boletim, com vigência a confirmar. Boletins desse canal nunca disparam push, nunca são interpolados em um polígono e nunca sustentam uma afirmação de ausência ou vigência. Se o índice mudar de formato, a coleta falha de forma explícita.

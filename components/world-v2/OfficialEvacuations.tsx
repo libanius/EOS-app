@@ -10,6 +10,7 @@ const labels = {
     title: 'Evacuações oficiais', state: 'Estado', county: 'Condado (opcional)', search: 'Pesquisar',
     loading: 'Consultando fontes oficiais…', source: 'Fonte oficial', sync: 'Última sincronização',
     reported: 'Situação informada pelo condado', updated: 'Atualização', expires: 'Expiração',
+    bulletin: 'Boletim público · confirme a vigência na fonte',
     previous: 'Situação registrada anteriormente', limited: 'A cobertura das autoridades locais é parcial.',
     OFFLINE: 'Offline', ACTIVE_ALERT: 'Alerta oficial ativo', NO_ACTIVE_ALERTS: 'Sem alertas ativos na fonte consultada',
     PARTIAL_COVERAGE: 'Cobertura parcial', SOURCE_UNAVAILABLE: 'Fonte indisponível', STALE_DATA: 'Dados desatualizados',
@@ -18,6 +19,7 @@ const labels = {
     title: 'Official evacuations', state: 'State', county: 'County (optional)', search: 'Search',
     loading: 'Checking official sources…', source: 'Official source', sync: 'Last synchronized',
     reported: 'County-reported status', updated: 'Updated', expires: 'Expires',
+    bulletin: 'Public bulletin · confirm current status with the source',
     previous: 'Previously reported status', limited: 'Coverage of local authorities is partial.',
     OFFLINE: 'Offline', ACTIVE_ALERT: 'Active official alert', NO_ACTIVE_ALERTS: 'No active alerts from the checked source',
     PARTIAL_COVERAGE: 'Partial coverage', SOURCE_UNAVAILABLE: 'Source unavailable', STALE_DATA: 'Stale data',
@@ -65,7 +67,7 @@ export default function OfficialEvacuations({ language }: { language: 'pt' | 'en
         const response = await fetch(url, { cache: 'no-store', signal: abort.signal })
         if (!response.ok) throw new Error('Source unavailable')
         const result = await response.json() as Result
-        if ((result.sourceStatus === 'LIVE' || result.countySourceStatus === 'LIVE') && (result.syncedAt || result.countySyncedAt) && !abort.signal.aborted && requestVersion === version) {
+        if ((result.sourceStatus === 'LIVE' || result.countySourceStatus === 'LIVE' || result.bulletinSourceStatus === 'LIVE') && (result.syncedAt || result.countySyncedAt || result.bulletinSyncedAt) && !abort.signal.aborted && requestVersion === version) {
           void window.caches?.open(CACHE).then(async cache => {
             await cache.put(url, new Response(JSON.stringify(result)))
             const keys = await cache.keys()
@@ -129,11 +131,14 @@ export default function OfficialEvacuations({ language }: { language: 'pt' | 'en
           ? t.source : t[result.countySourceStatus]}
         {result.countySyncedAt && <small> · {t.sync} {format(result.countySyncedAt)}</small>}
       </p>}
+      {result?.bulletinSourceStatus && result.bulletinSourceStatus !== 'LIVE' && !view?.state &&
+        <p>Los Angeles Fire Department · {t[result.bulletinSourceStatus]}</p>}
       {result?.countyReport && <p>{t.reported} · {result.countyReport.status}</p>}
       {result?.alerts.map(alert => (
         <article key={alert.id} style={{ padding: '8px 0', borderTop: '1px solid #3f3f46' }}>
           <strong>{language === 'pt' ? ptAction[alert.action] : alert.action.replace(/_/g, ' ')}</strong>
-          {(view?.state || !alert.current) && <small> · {t.previous}</small>}
+          {alert.bulletinTitle ? <><small> · {t.bulletin}</small><p>{alert.bulletinTitle}</p></>
+            : (view?.state || !alert.current) && <small> · {t.previous}</small>}
           <p>{[alert.authority, alert.city, alert.zone, alert.hazard].filter(Boolean).join(' · ')}</p>
           {alert.instructions && <p style={{ whiteSpace: 'pre-wrap' }}>{alert.instructions}</p>}
           <small>{[

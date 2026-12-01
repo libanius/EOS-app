@@ -1,5 +1,9 @@
 # 09 — Build Status
 
+## 2026-12-01 — D-254 / Boletim do LAFD e cadeia isolada
+
+PR [#55](https://github.com/libanius/EOS-app/pull/55). O índice do LAFD acrescenta dois boletins publicados, incluindo a ordem de 30/11, com vigência a confirmar e proveniência direta. A API local leu snapshots reais de quatro adaptadores em Postgres isolado. Verificações HTTP passaram para CA/Los Angeles (64 zonas deduplicadas com geometria e a ordem do LAFD), FL/Seminole (voluntária sem perímetro cadastral), Miami-Dade e NY (cobertura parcial) e estado inválido (400). Chromium isolado confirmou a tela de pesquisa, troca CA → FL → NY e a cópia offline rotulada com a última sincronização. O teste do componente usou service workers desativados. Nenhuma alteração ou envio em produção durante esses testes. Próximo passo, publicar leitura após CI e validar a primeira coleta orgânica. Push geográfico permanece no EVAC-T03.
+
 ## 2026-12-01 — D-254 / EVAC-T02 em revisão
 
 Branch `codex/p0-official-evacuations`. Integração pública de zonas Genasys pelo LA County OEM traz 64 avisos com polígonos; a busca CA combina fontes por zona e ação com links de proveniência. Busca estadual/condal em Alertas, acesso por Signals e Pilot, polígonos confirmados no mapa e cache local rotulado com hora da coleta. O Service Worker usa rede para a API; a tela controla a leitura de sua cópia local. Links oficiais do LAFD, LA County, NWS e dos condados prioritários da FL acompanham a consulta. A suíte local passou com 1.264 testes. A [matriz](official-evacuation-coverage.md) contém os 67 reportes FL e evidência do incidente. Falta obter fonte local estruturada para ordens por endereço do LAFD e confirmar coberturas independentes na Flórida. Push de evacuação, execução em produção e teste de PWA real seguem como critérios abertos. O PR #33 é concorrente em Alertas, sem alterações nesta missão.

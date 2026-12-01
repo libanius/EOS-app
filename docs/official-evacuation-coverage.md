@@ -10,7 +10,7 @@
 | Região | Cobertura identificada | Lacunas |
 |---|---|---|
 | CA | Agregação Cal OES; [inventário do provedor](https://experience.arcgis.com/experience/26648d73314e432aa5e0255e0a9890e6) | Municípios e condados participantes variam; não assumir todos os condados ou ordens por endereço |
-| CA / Los Angeles | Cal OES, [LAFD](https://lafd.org/alerts), [LA County](https://lacounty.gov/emergency/) | FeatureServer público de zonas Genasys do condado integrado. Ingestão direta de boletins por endereço do LAFD e acesso contratual separado ao Genasys pendentes |
+| CA / Los Angeles | Cal OES, [LAFD](https://lafd.org/alerts), [LA County](https://lacounty.gov/emergency/) | FeatureServer público de zonas Genasys do condado integrado. Índice LAFD integrado para boletins por endereço com vigência a confirmar. Acesso contratual separado ao Genasys pendente |
 | FL / todos os 67 condados | FDEM / SERT, [diretório individual oficial](https://www.floridadisaster.org/counties) | Status depende do reporte local, pode estar desatualizado e não expressar zonas efetivas |
 | FL / Broward, Palm Beach e Miami-Dade | Registros distintos na FDEM e autoridades locais no diretório | Miami-Dade com Not Reporting na amostra. Integração independente municipal/condal pendente |
 | Outros 48 estados | Pesquisa por código estadual prevista. NOAA/NWS meteorológico já existe em EOS | Cobertura civil local não demonstrada |
@@ -20,9 +20,11 @@ Em main (`879bb028`), `getHazardNetwork` consulta NWS por ponto, mais USGS, NHC,
 
 ### Fontes locais e federais adicionais
 
-O [mapa oficial de LA County](https://lacounty.maps.arcgis.com/apps/webappviewer/index.html?id=695f0c805ba046b28c84da79bbf252dc) aponta para o [FeatureServer Genasys do condado](https://www.arcgis.com/home/item.html?id=e8285c6509ec4269b5cd2aef02f41c8f). O adaptador consultou 64 avisos poligonais públicos e operacionais. Nessas duas amostras os 64 avisos também estavam no Cal OES. O mapa do condado avisa que cobre emergências regionais. O RSS do LAFD respondeu com matérias antigas e não continha a ordem recente. A página de incidentes ativos do condado oferece o Genasys, inclusive quando mostra nenhuma ativação regional. As duas observações impedem usar essas páginas para afirmar ausência de ordens locais.
+O [mapa oficial de LA County](https://lacounty.maps.arcgis.com/apps/webappviewer/index.html?id=695f0c805ba046b28c84da79bbf252dc) aponta para o [FeatureServer Genasys do condado](https://www.arcgis.com/home/item.html?id=e8285c6509ec4269b5cd2aef02f41c8f). O adaptador consultou 64 avisos poligonais públicos e operacionais. Nessas duas amostras os 64 avisos também estavam no Cal OES. O mapa do condado avisa que cobre emergências regionais. O RSS do LAFD respondeu com matérias antigas. A leitura complementar do índice oficial recuperou dois boletins, incluindo a ordem de 30/11, sem inferir vigência. A página de incidentes ativos do condado oferece o Genasys, inclusive quando mostra nenhuma ativação regional. As duas observações impedem usar essas páginas para afirmar ausência de ordens locais.
 
 As fontes federais NWS e NOAA/NHC responderam com sucesso. A consulta NWS com os eventos civis selecionados estava vazia. O [NWS](https://www.weather.gov/pca/) informa que não dissemina CAP para Non-Weather Emergency Messages. [Evacuation Immediate](https://www.weather.gov/meg/nonwxrelatedemergmesg) abrange recomendações e ordens. A presença desse código por si só não determina obrigação. O EOS mantém a consulta meteorológica existente e o portal NWS como referência. A ingestão civil nacional permanece parcial.
+
+Em Miami-Dade, a [página de ativação](https://www.miamidade.gov/global/emergency/activation/home.page) distingue explicitamente ordens de zonas de planejamento. O item ArcGIS da camada de ordens está vinculado à página, mas a API de configuração respondeu erro de acesso 403. Em Palm Beach, os boletins e ordens anteriores estão no [portal de furacões](https://discover.pbc.gov/oem/Pages/Hurricane.aspx) e o DART lista ordens como recurso. Broward mantém o [portal oficial](https://www.broward.org/emergency/Pages/Default.aspx). Nesta etapa não foi demonstrado um feed local de produção, acessível e com vigência estruturada para os três condados. Os três links acompanham a consulta FL.
 
 ## Auditoria pontual dos 67 condados FL
 
