@@ -1,5 +1,9 @@
 # 09 — Build Status
 
+## 2026-12-01 — D-254 / Primeira coleta em produção e correção de leitura
+
+O cron gravou em produção os quatro snapshots às 15h20 UTC, sem erro. Foram 81 registros CA, 64 LA County, dois boletins LAFD e nove registros de ação FL com inventário dos 67 condados. A primeira versão da API ainda devolveu indisponibilidade depois da coleta. A RPC de leitura dedicada `20261201152312` devolveu as chaves das fontes esperadas no Supabase de produção e passou no teste de privilégios em Postgres isolado. A confirmação pública depende do novo deploy. A rota real de Alertas foi testada com Chromium, conta isolada sem localização e Service Worker ativo. Exibiu dados CA e o boletim LAFD e, ao desligar a rede, exibiu a cópia offline com a hora da sincronização.
+
 ## 2026-12-01 — D-254 / Publicação de produção
 
 O [PR #55](https://github.com/libanius/EOS-app/pull/55) foi integrado no commit [83378427](https://github.com/libanius/EOS-app/commit/83378427a3146e2bcac6a356ad42dc69f7b856a7) após [CI](https://github.com/libanius/EOS-app/actions/runs/46675308943) e preview aprovados. O [deploy de produção](https://vercel.com/eoss-projects-97f5e8b4/eos-app/CQxvpBSY7QfNoi4PWZBbqVWRUgWq) está READY e serve `eos-app-fawn.vercel.app`. O teste antes da primeira coleta confirmou `SOURCE_UNAVAILABLE` para CA e FL e `PARTIAL_COVERAGE` para NY. As migrações Supabase foram registradas com versões `20261201150019` e `20261201150414`. Os nomes dos arquivos agora correspondem ao ledger de produção.
