@@ -166,7 +166,9 @@ export function normalizeLosAngeles(features: Feature[]): Snapshot {
   for (const { properties: p, geometry } of features) {
     if (p.Release !== 'Public' || p.Archive !== 'LIVE operational' || p.ActiveStat !== 'Active') continue
     const zone = str(p.zone_id)
-    const action = classify(p.MapLabel)
+    const label = str(p.MapLabel)
+    if (label?.toLowerCase() === 'advisory') continue
+    const action = classify(label)
     if (!zone || !action) throw new Error('Unrecognized public LA County action')
     alerts.push({
       id: 'la-county:' + zone, state: 'CA', county: 'Los Angeles', city: str(p.city_abbr), zone,

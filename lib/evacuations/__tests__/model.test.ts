@@ -84,7 +84,11 @@ test('deduplicates a shared Cal OES and LA County zone with provenance', () => {
     properties: { zone_id: record.zone, Release: 'Public', Archive: 'LIVE operational', ActiveStat: 'Active', MapLabel: 'Evacuation Order' },
     geometry: zone,
   }
-  const secondary = normalizeLosAngeles([row, { ...row, properties: { ...row.properties, Release: 'Internal' } }])
+  const secondary = normalizeLosAngeles([
+    row,
+    { ...row, properties: { ...row.properties, Release: 'Internal' } },
+    { ...row, properties: { ...row.properties, MapLabel: 'Advisory' } },
+  ])
   const view = regionalStatus(fresh(), 'CA', 'los angeles', now, fresh(secondary))
   expect(view.alerts).toHaveLength(1)
   expect(view.alerts[0]).toMatchObject({ authority: 'Los Angeles County OEM · Genasys', additionalSources: [record.url] })
